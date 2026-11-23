@@ -1,32 +1,30 @@
 #pragma once
-#include <BS_thread_pool.hpp>
 #include <cstdint>
+#include <functional>
+#include <future>
 #include <memory>
-#include <mutex>
 
+// FusRP: the BS::thread_pool type is hidden behind a pimpl on purpose.
+// BS_thread_pool.hpp changes the layout of its task type depending on
+// whether std::move_only_function is available (C++23). platform_lib is
+// built as C++20 while skyrim_platform is built as C++latest, so including
+// BS_thread_pool.hpp here made the two targets disagree on the pool layout
+// (ODR violation) and crashed in BS::thread_pool::worker with newer MSVC STLs.
+// All BS::thread_pool usage now lives in ThreadPoolWrapper.cpp only.
 class ThreadPoolWrapper
 {
 public:
-  ThreadPoolWrapper(int32_t numThreads_ = 1)
-    : numThreads(numThreads_)
-  {
-  }
+  explicit ThreadPoolWrapper(int32_t numThreads_ = 1);
+  ~ThreadPoolWrapper();
 
-  std::future<void> Push(const std::function<void()>& task)
-  {
-    {
-      std::lock_guard l(initMutex);
-      if (!pool) {
-        pool = std::make_unique<BS::light_thread_pool>(numThreads);
-      }
-    }
-    return pool->submit_task(task);
-  }
+  ThreadPoolWrapper(const ThreadPoolWrapper&) = delete;
+  ThreadPoolWrapper& operator=(const ThreadPoolWrapper&) = delete;
+
+  std::future<void> Push(const std::function<void()>& task);
 
   void PushAndWait(const std::function<void()>& task) { Push(task).wait(); }
 
 private:
-  std::unique_ptr<BS::light_thread_pool> pool;
-  const int32_t numThreads;
-  std::mutex initMutex;
+  struct Impl;
+  std::unique_ptr<Impl> impl;
 };

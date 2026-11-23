@@ -77,7 +77,9 @@ enable_testing()
 
 # Check the Visual Studio version
 if(MSVC)
-  if(NOT CMAKE_GENERATOR MATCHES "Visual Studio 17 2022")
+  # FusRP : on accepte aussi VS 2026 (generateur "Visual Studio 18 2026"),
+  # a condition de compiler avec le toolset VS 2022 (v143) via -T v143.
+  if(NOT CMAKE_GENERATOR MATCHES "Visual Studio 17 2022" AND NOT CMAKE_GENERATOR MATCHES "Visual Studio 18 2026")
     message(FATAL_ERROR "This project requires \"Visual Studio 17 2022\". But the generator was \"${CMAKE_GENERATOR}\"")
   endif()
 endif()
