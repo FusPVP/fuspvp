@@ -134,6 +134,16 @@ export class AuthService extends ClientListener {
       logTrace(this, `Offline mode detected in settings, emitting auth event with authGameData.local`);
       this.controller.emitter.emit("authAttempt", { authGameData: { local: { profileId: settingsGameData.profileId } } });
     } else {
+      // FusRP: the launcher logs the player in with Discord outside of the game
+      // and writes the play session to auth-data-no-load.js. Use it directly,
+      // without the in-game login screen (which needs skymp5-front).
+      const savedAuthData = this.readAuthDataFromDisk();
+      if (savedAuthData?.session) {
+        logTrace(this, `Saved auth data found on disk, emitting auth event with authGameData.remote`);
+        this.controller.emitter.emit("authAttempt", { authGameData: { remote: savedAuthData } });
+        return;
+      }
+
       logTrace(this, `No offline mode detectted in settings, regular auth needed`);
       this.setListenBrowserMessage(true, 'authNeeded event received');
 
