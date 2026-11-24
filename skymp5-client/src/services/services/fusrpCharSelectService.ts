@@ -3,7 +3,7 @@ import { ConnectionMessage } from "../events/connectionMessage";
 import { CustomPacketMessage } from "../messages/customPacketMessage";
 import { MsgType } from "../../messages";
 import { ClientListener, CombinedController, Sp } from "./clientListener";
-import { BrowserMessageEvent } from "skyrimPlatform";
+import { BrowserMessageEvent, Menu, MenuOpenEvent } from "skyrimPlatform";
 
 // FusRP: character selection in the Skyrim main menu, before spawning.
 // The server (spawn.ts, setting "fusrpCharacterSelect") sends a
@@ -20,13 +20,28 @@ export class FusrpCharSelectService extends ClientListener {
     this.controller.emitter.on("customPacketMessage", (e) => this.onCustomPacketMessage(e));
     this.controller.on("browserMessage", (e) => this.onBrowserMessage(e));
     this.controller.on("tick", () => this.onTick());
+    this.controller.on("menuOpen", (e) => this.onMenuOpen(e));
     this.debug("service started");
   }
 
   // The packet can arrive as soon as the main menu shows, before the in-game
   // browser is ready: a loadUrl at that moment is silently lost. Reload the
   // page every few seconds until it answers "fusrp-ready".
+  // The racemenu must get mouse and keyboard: never leave the browser focused.
+  private onMenuOpen(e: MenuOpenEvent): void {
+    if (e.name !== Menu.RaceSex) {
+      return;
+    }
+    this.debug("racemenu open, browser focused =", this.sp.browser.isFocused());
+    this.sp.browser.setFocused(false);
+  }
+
   private onTick(): void {
+    const focused = this.sp.browser.isFocused();
+    if (focused !== this.lastFocused) {
+      this.lastFocused = focused;
+      this.debug("browser focused =", focused);
+    }
     if (this.pendingName === null || this.pageReady) {
       return;
     }
@@ -104,5 +119,6 @@ export class FusrpCharSelectService extends ClientListener {
   private pendingName: string | null = null;
   private pageReady = false;
   private debugLines: string[] = [];
+  private lastFocused = false;
   private lastLoadMoment = 0;
 }
