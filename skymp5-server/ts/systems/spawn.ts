@@ -37,9 +37,13 @@ export class Spawn implements System {
       const mp = ctx.svr as unknown as Mp;
       let actorId = ctx.svr.getActorsByProfileId(userProfileId)[0];
       if (actorId && forceNew) {
-        this.log("Deleting character", actorId.toString(16));
-        ctx.svr.destroyActor(actorId);
-        actorId = 0;
+        // Reset instead of destroyActor: destroying leaves the destroyed actor
+        // in the profile index (getActorsByProfileId), which then breaks every
+        // following login ("Form with id ... doesn't exist"). Without an
+        // appearance the gamemode treats it as a character to create again
+        // (back to spawn + race menu).
+        this.log("Resetting character", actorId.toString(16));
+        mp.set(actorId, "appearance", null);
       }
       if (actorId) {
         this.log("Loading character", actorId.toString(16));
