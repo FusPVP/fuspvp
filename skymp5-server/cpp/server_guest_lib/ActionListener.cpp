@@ -246,7 +246,27 @@ void ActionListener::OnUpdateEquipment(const RawMessageData& rawMsgData,
 
   bool isAllowed = true;
   const auto actorFormId = actor->GetFormId();
-  const Equipment& data = msg.data;
+  // FusRP: items the actor doesn't own are dropped from the update instead of
+  // rejecting it entirely. A client reporting one stray item (e.g. an iron
+  // war axe at connection) used to leave the server with stale equipment: no
+  // weapon (hits counted as fists) and no armor rating.
+  Equipment data = msg.data;
+  {
+    const auto& ownedInventory = actor->GetInventory();
+    auto& entries = data.inv.entries;
+    entries.erase(
+      std::remove_if(entries.begin(), entries.end(),
+                     [&](const Inventory::Entry& entry) {
+                       if (ownedInventory.HasItem(entry.baseId)) {
+                         return false;
+                       }
+                       spdlog::info("ActionListener::OnUpdateEquipment {:x} - "
+                                    "ignoring item {:x} not in inventory",
+                                    actorFormId, entry.baseId);
+                       return true;
+                     }),
+      entries.end());
+  }
   const Inventory& equipmentInv = data.inv;
   uint32_t leftSpell = data.leftSpell.value_or(0);
   uint32_t rightSpell = data.rightSpell.value_or(0);
@@ -299,17 +319,6 @@ void ActionListener::OnUpdateEquipment(const RawMessageData& rawMsgData,
 
   std::vector<uint32_t> itemIdsToUnequip;
 
-  const auto& inventory = actor->GetInventory();
-  for (auto& entry : equipmentInv.entries) {
-    if (!inventory.HasItem(entry.baseId)) {
-      spdlog::warn(
-        "ActionListener::OnUpdateEquipment {:x} - rejected equipment "
-        "update: inventory does not contain item {:x}",
-        actorFormId, entry.baseId);
-      isAllowed = false;
-      break;
-    }
-  }
 
   if (isAllowed) {
     auto worldState = actor->GetParent();
