@@ -55,6 +55,7 @@ import { SettingsService } from "./services/services/settingsService";
 import { SweetCameraEnforcementService } from "./services/services/sweetCameraEnforcementService";
 import { SweetTaffyNicknamesService } from "./services/services/sweetTaffyNicknamesService";
 import { ServerJsVerificationService } from "./services/services/serverJsVerificationService";
+import { FusrpCharSelectService } from "./services/services/fusrpCharSelectService";
 import { SweetTaffyEvalService } from "./services/services/sweetTaffyEvalService";
 
 once("update", () => {
@@ -116,7 +117,8 @@ const main = () => {
       new MagicSyncService(sp, controller),
       new ProfilingService(sp, controller),
       new SweetTaffyNicknamesService(sp, controller),
-      new ServerJsVerificationService(sp, controller)
+      new ServerJsVerificationService(sp, controller),
+      new FusrpCharSelectService(sp, controller), // FusRP: character selection in the main menu
     ];
     SpApiInteractor.setup(listeners);
   } catch (e) {

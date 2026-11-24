@@ -8,16 +8,39 @@ function randomInteger(min: number, max: number) {
   return Math.floor(rand);
 }
 
+// FusRP: optional character selection before spawning (server setting
+// "fusrpCharacterSelect": true). When the player already has a character,
+// spawning is put on hold and the client (still in the Skyrim main menu)
+// receives a "fusrpCharSelect" custom packet. It answers with a
+// "fusrpCharChoice" custom packet: "play" spawns the existing character,
+// "delete" destroys it and creates a new one (race menu).
+interface PendingSpawn {
+  userProfileId: number;
+  discordRoleIds: string[];
+  discordId?: string;
+}
+
 export class Spawn implements System {
   systemName = "Spawn";
   constructor(private log: Log) { }
 
+  private pending = new Map<number, PendingSpawn>();
+  private spawnFn: ((userId: number, p: PendingSpawn, forceNew: boolean) => void) | null = null;
+
   async initAsync(ctx: SystemContext): Promise<void> {
     const settingsObject = await Settings.get();
-    const listenerFn = (userId: number, userProfileId: number, discordRoleIds: string[], discordId?: string) => {
+    const characterSelect = !!(settingsObject as any).allSettings?.fusrpCharacterSelect;
+
+    const spawn = (userId: number, p: PendingSpawn, forceNew: boolean) => {
+      const { userProfileId, discordRoleIds, discordId } = p;
       const { startPoints } = settingsObject;
-      // TODO: Show race menu if character is not created after relogging
+      const mp = ctx.svr as unknown as Mp;
       let actorId = ctx.svr.getActorsByProfileId(userProfileId)[0];
+      if (actorId && forceNew) {
+        this.log("Deleting character", actorId.toString(16));
+        ctx.svr.destroyActor(actorId);
+        actorId = 0;
+      }
       if (actorId) {
         this.log("Loading character", actorId.toString(16));
         ctx.svr.setEnabled(actorId, true);
@@ -36,7 +59,6 @@ export class Spawn implements System {
         ctx.svr.setRaceMenuOpen(actorId, true);
       }
 
-      const mp = ctx.svr as unknown as Mp;
       mp.set(actorId, "private.discordRoles", discordRoleIds);
 
       if (discordId !== undefined) {
@@ -49,11 +71,45 @@ export class Spawn implements System {
         console.log(`Found forms ${forms}`);
       }
     };
+    this.spawnFn = spawn;
+
+    const listenerFn = (userId: number, userProfileId: number, discordRoleIds: string[], discordId?: string) => {
+      const p: PendingSpawn = { userProfileId, discordRoleIds, discordId };
+      const existing = ctx.svr.getActorsByProfileId(userProfileId)[0];
+      const mp = ctx.svr as unknown as Mp;
+      const appearance = existing ? mp.get(existing, "appearance") : undefined;
+      if (characterSelect && existing && appearance) {
+        // FusRP: ask the player first (Skyrim main menu)
+        this.pending.set(userId, p);
+        this.log("Character selection for user", userId, "actor", existing.toString(16));
+        ctx.svr.sendCustomPacket(userId, JSON.stringify({
+          customPacketType: "fusrpCharSelect",
+          name: appearance.name || ctx.svr.getActorName(existing),
+        }));
+        return;
+      }
+      spawn(userId, p, false);
+    };
     ctx.gm.on("spawnAllowed", listenerFn);
     (ctx.svr as any)._onSpawnAllowed = listenerFn;
   }
 
+  customPacket(userId: number, type: string, content: Record<string, unknown>, ctx: SystemContext): void {
+    if (type !== "fusrpCharChoice") {
+      return;
+    }
+    const p = this.pending.get(userId);
+    if (!p || !this.spawnFn) {
+      return;
+    }
+    this.pending.delete(userId);
+    const forceNew = content["choice"] === "delete";
+    this.log("Character choice for user", userId, forceNew ? "delete" : "play");
+    this.spawnFn(userId, p, forceNew);
+  }
+
   disconnect(userId: number, ctx: SystemContext): void {
+    this.pending.delete(userId);
     const actorId = ctx.svr.getUserActor(userId);
     if (actorId !== 0) {
       ctx.svr.setEnabled(actorId, false);
