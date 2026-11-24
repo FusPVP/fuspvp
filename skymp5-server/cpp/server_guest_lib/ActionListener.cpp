@@ -36,6 +36,15 @@ uint32_t LongToNormal(uint64_t longFormId)
 }
 }
 
+
+// FusRP: admin god mode, set by the gamemode with
+// mp.set(actorId, "private.fusrpGodMode", true): no damage at all.
+static bool FusrpIsGodMode(const MpObjectReference& target)
+{
+  return target.GetDynamicFields().GetValueDump("private.fusrpGodMode") ==
+    "true";
+}
+
 MpActor* ActionListener::SendToNeighbours(uint32_t idx,
                                           Networking::UserId userId,
                                           Networking::PacketData data,
@@ -1245,6 +1254,9 @@ void ActionListener::OnSpellHit(MpActor* aggressor,
   float damage =
     partOne.CalculateDamage(*aggressor, *targetActorPtr, spellCastData);
   damage = damage <= 0.f ? 0.f : damage;
+  if (FusrpIsGodMode(*targetActorPtr)) {
+    damage = 0.f;
+  }
 
   targetActorValues.healthPercentage = CalculateCurrentHealthPercentage(
     *targetActorPtr, damage, targetActorValues.healthPercentage, nullptr);
@@ -1404,7 +1416,7 @@ void ActionListener::OnWeaponHit(MpActor* aggressor,
 
   float damage = partOne.CalculateDamage(*aggressor, targetActor, hitData);
   damage = damage < 0.f ? 0.f : damage;
-  if (isArrowBlockedByShield) {
+  if (isArrowBlockedByShield || FusrpIsGodMode(targetActor)) {
     damage = 0.f;
   }
   float outBaseHealth = 0.f;
