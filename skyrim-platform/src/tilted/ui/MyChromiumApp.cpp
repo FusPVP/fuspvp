@@ -299,6 +299,14 @@ void MyChromiumApp::RunTasks()
     if (isFocusedInt != m_wasFocused) {
       m_wasFocused = isFocusedInt;
       m_pGameClient->GetBrowser()->GetHost()->SetFocus(isBrowserFocused);
+      // FusRP: the browser swallowed keyboard/mouse events while focused (e.g.
+      // character selection, chat): the game could keep a stale input state
+      // and ignore the player until alt+tab. Re-acquire the input devices when
+      // the browser gives focus back, like alt+tab does.
+      if (!isBrowserFocused) {
+        CEFUtils::DInputHook::Get().Unacquire();
+        CEFUtils::DInputHook::Get().Acquire();
+      }
     }
   }
 }
