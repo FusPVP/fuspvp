@@ -3,6 +3,8 @@
 #include <fstream>
 #include <random>
 #include <string>
+#include <chrono>
+#include <thread>
 
 #include <spdlog/spdlog.h>
 
@@ -290,6 +292,33 @@ bool MyChromiumApp::LoadUrl(const char* url) noexcept
   return true;
 }
 
+// FusRP: after the character selection (browser focused in the main menu),
+// the game came back from loading with a dead keyboard (the mouse kept
+// working) until its window was deactivated and reactivated (alt+tab). Do
+// the same automatically, several times while the game loads.
+void FusrpRefreshKeyboardFocus()
+{
+  std::thread([] {
+    for (int delayMs : { 1000, 4000, 8000, 14000 }) {
+      static thread_local int elapsed = 0;
+      std::this_thread::sleep_for(std::chrono::milliseconds(delayMs - elapsed));
+      elapsed = delayMs;
+      HWND game = FindWindowW(L"Skyrim Special Edition", nullptr);
+      if (!game || GetForegroundWindow() != game) {
+        spdlog::info("FusRP: keyboard refresh skipped ({} ms, game window {} foreground {})",
+                     delayMs, (void*)game, (void*)GetForegroundWindow());
+        continue; // the player switched to another window: leave it alone
+      }
+      SendMessageW(game, WM_ACTIVATEAPP, FALSE, 0);
+      SendMessageW(game, WM_ACTIVATE, WA_INACTIVE, 0);
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      SendMessageW(game, WM_ACTIVATEAPP, TRUE, 0);
+      SendMessageW(game, WM_ACTIVATE, WA_ACTIVE, 0);
+      spdlog::info("FusRP: keyboard focus refreshed ({} ms)", delayMs);
+    }
+  }).detach();
+}
+
 void MyChromiumApp::RunTasks()
 {
   if (m_pGameClient && m_pGameClient->IsReady()) {
@@ -299,6 +328,7 @@ void MyChromiumApp::RunTasks()
     if (isFocusedInt != m_wasFocused) {
       m_wasFocused = isFocusedInt;
       m_pGameClient->GetBrowser()->GetHost()->SetFocus(isBrowserFocused);
+      spdlog::info("FusRP: browser focus -> {}", isBrowserFocused);
       // FusRP: the browser swallowed keyboard/mouse events while focused (e.g.
       // character selection, chat): the game could keep a stale input state
       // and ignore the player until alt+tab. Re-acquire the input devices when

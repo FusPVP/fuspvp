@@ -41,6 +41,11 @@ bool BrowserApiTilted::IsVisible()
   return CEFUtils::DX11RenderHandler::Visible();
 }
 
+// FusRP (tilted/ui/MyChromiumApp.cpp)
+namespace CEFUtils {
+void FusrpRefreshKeyboardFocus();
+}
+
 Napi::Value BrowserApiTilted::SetFocused(const Napi::CallbackInfo& info)
 {
   bool& v = CEFUtils::DInputHook::ChromeFocus();
@@ -64,6 +69,8 @@ Napi::Value BrowserApiTilted::SetFocused(const Napi::CallbackInfo& info)
         g_cursorIsOpenByFocus = true;
       }
     } else {
+      // FusRP: give the keyboard back to the game (see MyChromiumApp.cpp).
+      CEFUtils::FusrpRefreshKeyboardFocus();
       if (g_cursorIsOpenByFocus) {
         msgQ->AddMessage(RE::CursorMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide,
                          NULL);
