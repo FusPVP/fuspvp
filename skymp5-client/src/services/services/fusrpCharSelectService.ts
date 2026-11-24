@@ -21,7 +21,6 @@ export class FusrpCharSelectService extends ClientListener {
     this.controller.on("browserMessage", (e) => this.onBrowserMessage(e));
     this.controller.on("tick", () => this.onTick());
     this.controller.on("menuOpen", (e) => this.onMenuOpen(e));
-    this.debug("service started");
   }
 
   // The packet can arrive as soon as the main menu shows, before the in-game
@@ -32,16 +31,10 @@ export class FusrpCharSelectService extends ClientListener {
     if (e.name !== Menu.RaceSex) {
       return;
     }
-    this.debug("racemenu open, browser focused =", this.sp.browser.isFocused());
     this.sp.browser.setFocused(false);
   }
 
   private onTick(): void {
-    const focused = this.sp.browser.isFocused();
-    if (focused !== this.lastFocused) {
-      this.lastFocused = focused;
-      this.debug("browser focused =", focused);
-    }
     if (this.pendingName === null || this.pageReady) {
       return;
     }
@@ -50,19 +43,7 @@ export class FusrpCharSelectService extends ClientListener {
     }
   }
 
-  // Debug trace written to Data/Platform/PluginsNoLoad/fusrp-debug-no-load.js
-  private debug(...args: unknown[]): void {
-    try {
-      this.debugLines.push(`${new Date().toISOString()} ${args.map((a) => String(a)).join(" ")}`);
-      // @ts-expect-error (folder argument exists in SkyrimPlatform 2.9)
-      this.sp.writePlugin("fusrp-debug-no-load", "/*\n" + this.debugLines.slice(-200).join("\n") + "\n*/", "PluginsNoLoad");
-    } catch (e) {
-      // ignore
-    }
-  }
-
   private loadPage(): void {
-    this.debug("loadPage");
     this.lastLoadMoment = Date.now();
     const ip = this.sp.settings["skymp5-client"]["server-ip"] as string;
     this.sp.browser.setVisible(true);
@@ -85,7 +66,6 @@ export class FusrpCharSelectService extends ClientListener {
       return;
     }
     this.pendingName = String(content["name"] ?? "");
-    this.debug("packet fusrpCharSelect", this.pendingName);
     logTrace(this, "Character selection requested for", this.pendingName);
 
     this.pageReady = false;
@@ -95,7 +75,6 @@ export class FusrpCharSelectService extends ClientListener {
 
   private onBrowserMessage(e: BrowserMessageEvent): void {
     const args = e.arguments || [];
-    this.debug("browserMessage", JSON.stringify(args));
     if (args[0] === "fusrp-ready" && this.pendingName !== null) {
       this.pageReady = true;
       this.sp.browser.executeJavaScript(
@@ -118,7 +97,5 @@ export class FusrpCharSelectService extends ClientListener {
 
   private pendingName: string | null = null;
   private pageReady = false;
-  private debugLines: string[] = [];
-  private lastFocused = false;
   private lastLoadMoment = 0;
 }
