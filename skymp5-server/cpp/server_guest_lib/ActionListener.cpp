@@ -706,6 +706,13 @@ void ActionListener::OnHostAttempt(const RawMessageData& rawMsgData,
     remote.UpdateHoster(hoster);
 
     // Prevents too fast host switch
+    // FusRP: a form that never moved (e.g. a clear NPC just created by
+    // mp.place) has an idx past the end of the vector: writing there crashed
+    // the server (access violation). Grow it like OnUpdateMovement does.
+    if (partOne.worldState.lastMovUpdateByIdx.size() <= remoteIdx) {
+      partOne.worldState.lastMovUpdateByIdx.resize(
+        static_cast<size_t>(remoteIdx) + 1);
+    }
     partOne.worldState.lastMovUpdateByIdx[remoteIdx] =
       std::chrono::system_clock::now();
 
