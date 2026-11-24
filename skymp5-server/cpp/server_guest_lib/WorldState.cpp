@@ -454,6 +454,16 @@ bool WorldState::AttachEspmRecord(const espm::CombineBrowser& br,
 
   uint32_t formId = espm::utils::GetMappedId(record->GetId(), mapping);
 
+  // FusRP: only the NPC references listed by the gamemode exist (PvE clear
+  // zones), not every NPC of the loaded files.
+  if (isNpc && !fusrpNpcRefs.empty() && !fusrpNpcRefs.count(formId)) {
+    if (optionalOutTrace) {
+      *optionalOutTrace << fmt::format(
+        "AttachEspmRecord - NPC {:#x} not in fusrpNpcRefs\n", formId);
+    }
+    return false;
+  }
+
   if (isNpc) {
     if (NpcSourceFilesOverriden() && !IsNpcAllowed(formId)) {
       spdlog::trace("Skip NPC loading, it is not allowed. refrId {:#x}",
@@ -494,7 +504,8 @@ bool WorldState::AttachEspmRecord(const espm::CombineBrowser& br,
     for (auto fact : npcData.factions) {
       auto it = std::find(factionFormIds.begin(), factionFormIds.end(),
                           base.ToGlobalId(fact.formId));
-      if (it != factionFormIds.end()) {
+      // FusRP: NPCs listed in fusrpNpcRefs (clear zones) are always loaded.
+      if (it != factionFormIds.end() && !fusrpNpcRefs.count(formId)) {
         logger->info("Skipping actor {:#x} because it's in faction {:#x}",
                      record->GetId(), *it);
         if (optionalOutTrace) {
@@ -526,7 +537,7 @@ bool WorldState::AttachEspmRecord(const espm::CombineBrowser& br,
     bool isBanned = std::find(bannedEspmCharacterRaceIds.begin(),
                               bannedEspmCharacterRaceIds.end(),
                               race) != bannedEspmCharacterRaceIds.end();
-    if (isBanned) {
+    if (isBanned && !fusrpNpcRefs.count(formId)) {
       logger->info("Skipping actor {:#x} because it has banned race {:#x}",
                    record->GetId(), race);
       if (optionalOutTrace) {

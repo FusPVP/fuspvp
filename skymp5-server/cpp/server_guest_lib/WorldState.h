@@ -24,6 +24,7 @@
 #include <spdlog/spdlog.h>
 #include <sstream>
 #include <unordered_map>
+#include <unordered_set>
 
 #ifdef AddForm
 #  undef AddForm
@@ -247,6 +248,8 @@ public:
   bool isPapyrusHotReloadEnabled = false;
 
   bool npcEnabled = false;
+  // FusRP: NPC references allowed to exist (empty = all, SkyMP default).
+  std::unordered_set<uint32_t> fusrpNpcRefs;
   std::unordered_map<std::string, NpcSettingsEntry> npcSettings;
   NpcSettingsEntry defaultSetting;
   bool enableConsoleCommandsForAll = false;
