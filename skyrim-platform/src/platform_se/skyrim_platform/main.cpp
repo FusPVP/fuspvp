@@ -400,6 +400,14 @@ public:
     if (auto app = service->GetMyChromiumApp())
       app->RunTasks();
 
+    // FusRP: no key repeat while the browser isn't focused, and forget keys
+    // pressed before: a key release lost during a focus change used to repeat
+    // forever (e.g. clicking the focused admin console button every frame).
+    if (!CEFUtils::DInputHook::ChromeFocus()) {
+      vkCodeDownDur.fill(0);
+      return;
+    }
+
     // Repeat the character until the key isn't released
     for (int i = 0; i < 256; ++i) {
       const auto pressMoment = this->vkCodeDownDur[i];
