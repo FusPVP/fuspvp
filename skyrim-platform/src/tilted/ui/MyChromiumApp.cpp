@@ -306,5 +306,33 @@ void MyChromiumApp::RunTasks()
 void MyChromiumApp::OnBeforeCommandLineProcessing(
   const CefString& aProcessType, CefRefPtr<CefCommandLine> aCommandLine)
 {
+  // FusRP: in-game proximity voice chat runs in the browser.
+  //  - microphone access without a permission prompt (none can be shown);
+  //  - audio playback without a prior user gesture;
+  //  - the FusRP UI page (http://<server-ip>:3000) treated as a secure
+  //    context: getUserMedia, AudioWorklet and WebCodecs require one.
+  aCommandLine->AppendSwitch("enable-media-stream");
+  aCommandLine->AppendSwitchWithValue("autoplay-policy",
+                                      "no-user-gesture-required");
+
+  std::string origins = "http://127.0.0.1:3000,http://localhost:3000";
+  std::ifstream settings("Data/Platform/Plugins/skymp5-client-settings.txt");
+  if (settings) {
+    std::string text((std::istreambuf_iterator<char>(settings)),
+                     std::istreambuf_iterator<char>());
+    auto key = text.find("\"server-ip\"");
+    if (key != std::string::npos) {
+      auto open = text.find('"', text.find(':', key) + 1);
+      auto close =
+        open == std::string::npos ? open : text.find('"', open + 1);
+      if (close != std::string::npos) {
+        origins +=
+          ",http://" + text.substr(open + 1, close - open - 1) + ":3000";
+      }
+    }
+  }
+  aCommandLine->AppendSwitchWithValue(
+    "unsafely-treat-insecure-origin-as-secure", origins);
+  spdlog::info("FusRP: CEF media enabled, secure origins {}", origins);
 }
 }
