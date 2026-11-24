@@ -68,7 +68,7 @@ void DeathEvent::OnFireSuccess(WorldState* worldState)
   // FusRP: clear-zone NPCs are respawned by the gamemode (zone reset), not
   // automatically a few seconds after their death.
   if (actor && worldState &&
-      worldState->fusrpNpcRefs.count(actor->GetFormId())) {
+      worldState->FusrpIsClearNpc(*actor)) {
     return;
   }
   if (actor) {

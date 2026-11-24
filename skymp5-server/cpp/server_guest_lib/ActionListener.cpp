@@ -1085,7 +1085,7 @@ void ActionListener::OnHit(const RawMessageData& rawMsgData,
 
   // FusRP: a dead clear-zone NPC stays dead until the gamemode respawns it.
   if (aggressor->IsDead() &&
-      partOne.worldState.fusrpNpcRefs.count(aggressor->GetFormId())) {
+      partOne.worldState.FusrpIsClearNpc(*aggressor)) {
     aggressor->FusrpResendDeathState();
     return;
   }
@@ -1175,7 +1175,7 @@ void ActionListener::OnSpellCast(const RawMessageData& rawMsgData,
 
   // FusRP: a dead clear-zone NPC stays dead until the gamemode respawns it.
   if (caster->IsDead() &&
-      partOne.worldState.fusrpNpcRefs.count(caster->GetFormId())) {
+      partOne.worldState.FusrpIsClearNpc(*caster)) {
     caster->FusrpResendDeathState();
     return;
   }

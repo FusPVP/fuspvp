@@ -1211,3 +1211,9 @@ bool WorldState::HasEspmFile(std::string_view filename) const noexcept
   return std::find(espmFiles.begin(), espmFiles.end(), filename) !=
     espmFiles.end();
 }
+
+bool WorldState::FusrpIsClearNpc(const MpObjectReference& refr) const
+{
+  return fusrpNpcRefs.count(refr.GetFormId()) > 0 ||
+    refr.GetDynamicFields().GetValueDump("private.fusrpClearNpc") == "true";
+}

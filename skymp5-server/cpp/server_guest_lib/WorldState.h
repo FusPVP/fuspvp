@@ -250,6 +250,11 @@ public:
   bool npcEnabled = false;
   // FusRP: NPC references allowed to exist (empty = all, SkyMP default).
   std::unordered_set<uint32_t> fusrpNpcRefs;
+
+  // FusRP: PvE clear-zone NPC (listed above, or created by the gamemode and
+  // marked with mp.set(id, "private.fusrpClearNpc", true)): no automatic
+  // respawn, stays dead until the gamemode respawns its zone.
+  [[nodiscard]] bool FusrpIsClearNpc(const MpObjectReference& refr) const;
   std::unordered_map<std::string, NpcSettingsEntry> npcSettings;
   NpcSettingsEntry defaultSetting;
   bool enableConsoleCommandsForAll = false;
