@@ -558,27 +558,21 @@ export class FormView {
           NetImmerse.getNodeWorldPositionY(refr, headPart, false),
           NetImmerse.getNodeWorldPositionZ(refr, headPart, false) + 32
         ])[0];
-        const resolution = getScreenResolution();
-        const textXPos = Math.round(headScreenPos[0] * resolution.width);
-        const textYPos = Math.round((1 - headScreenPos[1]) * resolution.height);
-
-        if (!this.textNameId && headScreenPos[2] > 0) {
-          this.textNameId = createText(textXPos, textYPos, refr.getDisplayName(), [1, 1, 1, 0.8]);
-          setTextSize(this.textNameId, 0.5);
-          SpApiInteractor.getControllerInstance().emitter.emit("nicknameCreate", {
-            remoteRefrId: this.getRemoteRefrId(),
-            textId: this.textNameId
+        if (headScreenPos[2] > 0) {
+          // FusRP: nicknames are drawn by the FusRP HUD page (Futura font,
+          // voice dot), see FusrpNameplateService. Screen position in 0..1
+          // from the top-left corner; talking = voice range + 1 (0 = silent),
+          // set by the gamemode property "fusrpTalk".
+          FormView.nameplates.set(this.refrId, {
+            x: headScreenPos[0],
+            y: 1 - headScreenPos[1],
+            name: refr.getDisplayName(),
+            talking: (globalThis as any).fusrpTalking?.[this.refrId] ?? 0,
+            at: Date.now(),
           });
         } else {
-          const deleteNickname = headScreenPos[2] < 0;
-          if (deleteNickname) {
-            this.removeNickname();
-          }
-          if (this.textNameId) {
-            setTextPos(this.textNameId, textXPos, textYPos);
-          }
+          this.removeNickname();
         }
-        this.updateTalkingDot(textXPos, textYPos);
       } else {
         this.removeNickname();
       }
@@ -586,44 +580,6 @@ export class FormView {
       this.removeNickname();
     }
   }
-
-  // FusRP: coloured dot above the nickname while the player talks (voice
-  // chat, key V). Set by the gamemode property "fusrpTalk" into
-  // globalThis.fusrpTalking[local formId]: 0 = silent, 1 whisper (blue),
-  // 2 talk (green), 3 shout (red).
-  private updateTalkingDot(x: number, y: number) {
-    const talking: number = this.textNameId && this.refrId
-      ? ((globalThis as any).fusrpTalking?.[this.refrId] ?? 0)
-      : 0;
-    const color = FormView.talkingColors[talking];
-    if (!color) {
-      this.removeTalkingDot();
-      return;
-    }
-    const dotY = y - 26;
-    if (!this.talkingDotId) {
-      this.talkingDotId = createText(x, dotY, "●", color, "DIN-Pro-bold");
-      setTextSize(this.talkingDotId, 0.7);
-    } else {
-      setTextPos(this.talkingDotId, x, dotY);
-      setTextColor(this.talkingDotId, color);
-    }
-  }
-
-  private removeTalkingDot() {
-    if (this.talkingDotId) {
-      destroyText(this.talkingDotId);
-      this.talkingDotId = undefined;
-    }
-  }
-
-  private static readonly talkingColors: Record<number, number[]> = {
-    1: [0.23, 0.48, 0.84, 1],
-    2: [0.25, 0.68, 0.29, 1],
-    3: [0.75, 0.22, 0.17, 1],
-  };
-
-  private talkingDotId: number | undefined = undefined;
 
   private isSweetHidePerson(refr: ObjectReference): boolean {
     const actor = Actor.from(refr)
@@ -635,16 +591,11 @@ export class FormView {
   }
 
   private removeNickname() {
-    this.removeTalkingDot();
-    if (this.textNameId) {
-      SpApiInteractor.getControllerInstance().emitter.emit("nicknameDestroy", {
-        remoteRefrId: this.getRemoteRefrId(),
-        textId: this.textNameId
-      });
-      destroyText(this.textNameId);
-      this.textNameId = undefined;
-    }
+    FormView.nameplates.delete(this.refrId);
   }
+
+  /** Visible nicknames this frame, by local formId (read by FusrpNameplateService). */
+  public static readonly nameplates = new Map<number, { x: number; y: number; name: string; talking: number; at: number }>();
 
   private getAppearanceBasedBase(): number {
     const base = ActorBase.from(Game.getFormEx(this.appearanceBasedBaseId));
@@ -729,7 +680,6 @@ export class FormView {
   private wasHostedByOther: boolean | undefined = undefined;
   private state = {};
   private localImmortal = false;
-  private textNameId: number | undefined = undefined;
 
 
   public static isDisplayingNicknames: boolean = true;
