@@ -1337,6 +1337,9 @@ void ActionListener::OnWeaponHit(MpActor* aggressor,
 
   float healthPercentage = currentActorValues.healthPercentage;
 
+  // FusRP: an arrow (bow / crossbow) blocked with a shield deals no damage.
+  bool isArrowBlockedByShield = false;
+
   if (targetActor.IsBlockActive()) {
     if (ShouldBeBlocked(*aggressor, targetActor)) {
       bool isRemoteBowAttack = false;
@@ -1381,11 +1384,15 @@ void ActionListener::OnWeaponHit(MpActor* aggressor,
       if (!isRemoteBowAttack || isBlockingByShield) {
         hitData.isHitBlocked = true;
       }
+      isArrowBlockedByShield = isRemoteBowAttack && isBlockingByShield;
     }
   }
 
   float damage = partOne.CalculateDamage(*aggressor, targetActor, hitData);
   damage = damage < 0.f ? 0.f : damage;
+  if (isArrowBlockedByShield) {
+    damage = 0.f;
+  }
   float outBaseHealth = 0.f;
   currentActorValues.healthPercentage = CalculateCurrentHealthPercentage(
     targetActor, damage, healthPercentage, &outBaseHealth);
