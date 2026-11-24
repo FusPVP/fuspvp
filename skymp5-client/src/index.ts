@@ -57,6 +57,7 @@ import { SweetTaffyNicknamesService } from "./services/services/sweetTaffyNickna
 import { ServerJsVerificationService } from "./services/services/serverJsVerificationService";
 import { FusrpCharSelectService } from "./services/services/fusrpCharSelectService";
 import { FusrpNameplateService } from "./services/services/fusrpNameplateService";
+import { FusrpNoHavokService } from "./services/services/fusrpNoHavokService";
 import { SweetTaffyEvalService } from "./services/services/sweetTaffyEvalService";
 
 once("update", () => {
@@ -121,6 +122,7 @@ const main = () => {
       new ServerJsVerificationService(sp, controller),
       new FusrpCharSelectService(sp, controller), // FusRP: character selection in the main menu
       new FusrpNameplateService(sp, controller), // FusRP: nicknames drawn by the HUD page
+      new FusrpNoHavokService(sp, controller), // FusRP: no Havok physics on world objects
     ];
     SpApiInteractor.setup(listeners);
   } catch (e) {
