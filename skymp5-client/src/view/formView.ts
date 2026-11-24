@@ -1,4 +1,4 @@
-import { Actor, ActorBase, createText, destroyText, Form, FormType, Game, Keyword, NetImmerse, ObjectReference, once, printConsole, setTextPos, setTextSize, setTextString, storage, TESModPlatform, Utility, worldPointToScreenPoint } from "skyrimPlatform";
+import { Actor, ActorBase, createText, destroyText, Form, FormType, Game, Keyword, NetImmerse, ObjectReference, once, printConsole, setTextColor, setTextPos, setTextSize, setTextString, storage, TESModPlatform, Utility, worldPointToScreenPoint } from "skyrimPlatform";
 import { setDefaultAnimsDisabled, applyAnimation } from "../sync/animation";
 import { Appearance, applyAppearance } from "../sync/appearance";
 import { isBadMenuShown, applyEquipment } from "../sync/equipment";
@@ -578,6 +578,7 @@ export class FormView {
             setTextPos(this.textNameId, textXPos, textYPos);
           }
         }
+        this.updateTalkingDot(textXPos, textYPos);
       } else {
         this.removeNickname();
       }
@@ -585,6 +586,44 @@ export class FormView {
       this.removeNickname();
     }
   }
+
+  // FusRP: coloured dot above the nickname while the player talks (voice
+  // chat, key V). Set by the gamemode property "fusrpTalk" into
+  // globalThis.fusrpTalking[local formId]: 0 = silent, 1 whisper (blue),
+  // 2 talk (green), 3 shout (red).
+  private updateTalkingDot(x: number, y: number) {
+    const talking: number = this.textNameId && this.refrId
+      ? ((globalThis as any).fusrpTalking?.[this.refrId] ?? 0)
+      : 0;
+    const color = FormView.talkingColors[talking];
+    if (!color) {
+      this.removeTalkingDot();
+      return;
+    }
+    const dotY = y - 26;
+    if (!this.talkingDotId) {
+      this.talkingDotId = createText(x, dotY, "●", color, "DIN-Pro-bold");
+      setTextSize(this.talkingDotId, 0.7);
+    } else {
+      setTextPos(this.talkingDotId, x, dotY);
+      setTextColor(this.talkingDotId, color);
+    }
+  }
+
+  private removeTalkingDot() {
+    if (this.talkingDotId) {
+      destroyText(this.talkingDotId);
+      this.talkingDotId = undefined;
+    }
+  }
+
+  private static readonly talkingColors: Record<number, number[]> = {
+    1: [0.23, 0.48, 0.84, 1],
+    2: [0.25, 0.68, 0.29, 1],
+    3: [0.75, 0.22, 0.17, 1],
+  };
+
+  private talkingDotId: number | undefined = undefined;
 
   private isSweetHidePerson(refr: ObjectReference): boolean {
     const actor = Actor.from(refr)
@@ -596,6 +635,7 @@ export class FormView {
   }
 
   private removeNickname() {
+    this.removeTalkingDot();
     if (this.textNameId) {
       SpApiInteractor.getControllerInstance().emitter.emit("nicknameDestroy", {
         remoteRefrId: this.getRemoteRefrId(),
