@@ -588,7 +588,7 @@ export class FormView {
           NetImmerse.getNodeWorldPositionZ(refr, headPart, false) + 32
         ])[0];
         if (headScreenPos[2] > 0) {
-          // FusRP: nicknames are drawn by the FusRP HUD page (Futura font,
+          // FusRP: nicknames are drawn by the FusRP HUD page (Montserrat font,
           // voice dot), see FusrpNameplateService. Screen position in 0..1
           // from the top-left corner; talking = voice range + 1 (0 = silent),
           // set by the gamemode property "fusrpTalk".

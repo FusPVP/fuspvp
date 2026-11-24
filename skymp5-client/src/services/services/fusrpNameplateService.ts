@@ -2,7 +2,7 @@ import { FormView } from "../../view/formView";
 import { ClientListener, CombinedController, Sp } from "./clientListener";
 
 // FusRP: nicknames above players are drawn by the FusRP HUD page
-// (data/ui/hud.html, Futura Condensed like the rest of the UI) instead of
+// (data/ui/hud.html, Montserrat like the rest of the UI) instead of
 // SkyrimPlatform texts, with a coloured dot while the player talks (voice
 // chat). FormView decides which nicknames are visible and where; this
 // service sends the list to the page when it changes.
