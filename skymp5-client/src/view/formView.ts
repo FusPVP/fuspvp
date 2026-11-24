@@ -400,11 +400,24 @@ export class FormView {
       Actor.from(refr)?.clearKeepOffsetFromActor();
     }
 
+    // FusRP: an NPC copy not hosted by this client keeps its server position
+    // (its animations are disabled above). Its own AI must not run, otherwise
+    // it chases the player locally, sliding through walls, while the server
+    // still has it far away (invulnerable, harmless). Players have an
+    // appearance, NPCs do not.
+    if (!model.appearance && !model.isMyClone) {
+      const npcActor = Actor.from(refr);
+      if (npcActor && this.fusrpAiEnabled !== alreadyHosted) {
+        npcActor.enableAI(alreadyHosted);
+        this.fusrpAiEnabled = alreadyHosted;
+      }
+    }
+
     // FusRP (diagnostic des PNJ de clear) : état de la copie locale de chaque
     // PNJ venu du serveur, lu par la propriété fusrpClearDebug du gamemode.
     // Les PNJ de Skyrim.esm arrivent avec l'identifiant + 0x100000000.
     const debugId = this.remoteRefrId ? this.remoteRefrId % 0x100000000 : 0;
-    if (debugId && debugId < 0xff000000) {
+    if (debugId && model.refrId !== undefined) {
       const pl = Game.getPlayer();
       ((globalThis as any).fusrpNpcDebug ??= {})[debugId] = {
         local: this.refrId.toString(16),
@@ -694,6 +707,8 @@ export class FormView {
   private lastWorldOrCell = 0;
   private spawnMoment = 0;
   private wasHostedByOther: boolean | undefined = undefined;
+  /** FusRP: AI state applied to this NPC copy (enabled only when hosted here). */
+  private fusrpAiEnabled: boolean | undefined = undefined;
   private state = {};
   private localImmortal = false;
 
