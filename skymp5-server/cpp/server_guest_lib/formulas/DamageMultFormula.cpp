@@ -27,6 +27,10 @@ DamageMultFormula::Settings ParseConfig(const nlohmann::json& config)
   }
 
   settings.multiplier = config.at("multiplier").get<float>();
+  if (config.contains("playerToNpcMultiplier")) {
+    settings.playerToNpcMultiplier =
+      config.at("playerToNpcMultiplier").get<float>();
+  }
 
   return settings;
 }
@@ -54,6 +58,9 @@ float DamageMultFormula::CalculateDamage(const MpActor& aggressor,
   if (IsNonPlayerBaseId(aggressor) && !IsNonPlayerBaseId(target)) {
     baseDamage *= settings.multiplier;
   }
+  if (!IsNonPlayerBaseId(aggressor) && IsNonPlayerBaseId(target)) {
+    baseDamage *= settings.playerToNpcMultiplier;
+  }
 
   return baseDamage;
 }
@@ -72,6 +79,9 @@ float DamageMultFormula::CalculateDamage(
 
   if (IsNonPlayerBaseId(aggressor) && !IsNonPlayerBaseId(target)) {
     baseDamage *= settings.multiplier;
+  }
+  if (!IsNonPlayerBaseId(aggressor) && IsNonPlayerBaseId(target)) {
+    baseDamage *= settings.playerToNpcMultiplier;
   }
 
   return baseDamage;

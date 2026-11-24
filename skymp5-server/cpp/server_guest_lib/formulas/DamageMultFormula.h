@@ -22,6 +22,8 @@ public:
   struct Settings
   {
     float multiplier = 2.f;
+    // FusRP: damage dealt by players to NPCs.
+    float playerToNpcMultiplier = 1.f;
   };
 
 private:
