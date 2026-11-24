@@ -196,6 +196,10 @@ public:
   void SetLastAnimEvent(const std::optional<AnimationData>& animationData);
   std::optional<AnimationData> GetLastAnimEvent() const;
 
+  // FusRP: re-send the death state of a dead actor to its neighbours (a
+  // client still showing it alive) instead of resurrecting it.
+  void FusrpResendDeathState() { SendAndSetDeathState(true, false); }
+
 private:
   struct Impl;
   std::shared_ptr<Impl> pImpl;

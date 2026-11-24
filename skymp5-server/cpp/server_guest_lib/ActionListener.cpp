@@ -1074,6 +1074,13 @@ void ActionListener::OnHit(const RawMessageData& rawMsgData,
     }
   }
 
+  // FusRP: a dead clear-zone NPC stays dead until the gamemode respawns it.
+  if (aggressor->IsDead() &&
+      partOne.worldState.fusrpNpcRefs.count(aggressor->GetFormId())) {
+    aggressor->FusrpResendDeathState();
+    return;
+  }
+
   if (aggressor->IsDead()) {
     spdlog::debug(fmt::format("{:x} actor is dead and can't attack. "
                               "requesting respawn in order to fix death state",
@@ -1155,6 +1162,13 @@ void ActionListener::OnSpellCast(const RawMessageData& rawMsgData,
 
   if (spellCastData.target == 0x14) {
     spellCastData.target = myActor->GetFormId();
+  }
+
+  // FusRP: a dead clear-zone NPC stays dead until the gamemode respawns it.
+  if (caster->IsDead() &&
+      partOne.worldState.fusrpNpcRefs.count(caster->GetFormId())) {
+    caster->FusrpResendDeathState();
+    return;
   }
 
   if (caster->IsDead()) {
