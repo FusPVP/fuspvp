@@ -400,6 +400,22 @@ export class FormView {
       Actor.from(refr)?.clearKeepOffsetFromActor();
     }
 
+    // FusRP (diagnostic des PNJ de clear) : état de la copie locale de chaque
+    // PNJ venu du serveur, lu par la propriété fusrpClearDebug du gamemode.
+    // Les PNJ de Skyrim.esm arrivent avec l'identifiant + 0x100000000.
+    const debugId = this.remoteRefrId ? this.remoteRefrId % 0x100000000 : 0;
+    if (debugId && debugId < 0xff000000) {
+      const pl = Game.getPlayer();
+      ((globalThis as any).fusrpNpcDebug ??= {})[debugId] = {
+        local: this.refrId.toString(16),
+        hosted: alreadyHosted,
+        byOther: !!model.isHostedByOther,
+        cell: model.movement ? model.movement.worldOrCell.toString(16) : "?",
+        d: pl ? Math.round(pl.getDistance(refr) / 70) : -1,
+        at: Date.now(),
+      };
+    }
+
     if (model.movement) {
       let ac = Actor.from(refr);
       if (

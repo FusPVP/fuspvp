@@ -1,6 +1,7 @@
 #include "DeathEvent.h"
 
 #include "MpActor.h"
+#include "WorldState.h"
 #include <spdlog/spdlog.h>
 
 DeathEvent::DeathEvent(MpActor* actor_, MpActor* optionalKiller_,
@@ -62,8 +63,14 @@ float DeathEvent::GetStaminaPercentageBeforeDeath() const noexcept
   return staminaPercentageBeforeDeath;
 }
 
-void DeathEvent::OnFireSuccess(WorldState*)
+void DeathEvent::OnFireSuccess(WorldState* worldState)
 {
+  // FusRP: clear-zone NPCs are respawned by the gamemode (zone reset), not
+  // automatically a few seconds after their death.
+  if (actor && worldState &&
+      worldState->fusrpNpcRefs.count(actor->GetFormId())) {
+    return;
+  }
   if (actor) {
     actor->RespawnWithDelay();
   }
