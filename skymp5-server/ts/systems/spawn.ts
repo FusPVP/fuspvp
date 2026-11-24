@@ -44,18 +44,19 @@ export class Spawn implements System {
         // (back to spawn + race menu).
         this.log("Resetting character", actorId.toString(16));
         mp.set(actorId, "appearance", null);
-        // Let the gamemode reset position / inventory BEFORE the client loads
-        // the character (otherwise it appears where the old one was).
-        const onReset = (ctx.svr as any).onFusrpCharacterReset;
-        if (typeof onReset === "function") {
-          try {
-            onReset(actorId);
-          } catch (e) {
-            console.error("onFusrpCharacterReset failed", e);
-          }
-        }
       }
       if (actorId) {
+        // Let the gamemode adjust the character (position, inventory...) BEFORE
+        // the client loads it: once the client is in the race menu it no
+        // longer applies inventory updates.
+        const beforeLoad = (ctx.svr as any).onFusrpBeforeLoad;
+        if (typeof beforeLoad === "function") {
+          try {
+            beforeLoad(actorId);
+          } catch (e) {
+            console.error("onFusrpBeforeLoad failed", e);
+          }
+        }
         this.log("Loading character", actorId.toString(16));
         ctx.svr.setEnabled(actorId, true);
         ctx.svr.setUserActor(userId, actorId);
