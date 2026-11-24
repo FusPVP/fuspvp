@@ -195,6 +195,14 @@ export class AuthService extends ClientListener {
     }
 
     switch (msgContent["customPacketType"]) {
+      case 'fusrpCharSelect':
+        // FusRP: login succeeded, the player now picks a character in the main
+        // menu (no time limit). Stop the login timeout, which would otherwise
+        // disconnect after 15 s and erase the saved session.
+        logTrace(this, 'fusrpCharSelect received, stopping login timeout');
+        this.loggingStartMoment = 0;
+        this.authAttemptProgressIndicator = false;
+        break;
       // case 'loginRequired':
       //   logTrace(this, 'loginRequired received');
       //   this.loginWithSkympIoCredentials();
@@ -681,8 +689,9 @@ export class AuthService extends ClientListener {
         browserState.loginFailedReason = strings.technicalIssues;
         this.sp.browser.executeJavaScript(new FunctionInfo(this.loginFailedWidgetSetter).getText({ events, browserState, authData: authData, strings }));
 
+        // FusRP: keep the launcher's session on disk (a server that is down or
+        // slow must not force a new Discord login); the master rejects it if invalid.
         authData = null;
-        this.writeAuthDataToDisk(null);
       }
     }
 
