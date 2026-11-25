@@ -236,3 +236,86 @@ void DevApi::DisableCtrlPrtScnHotkey()
   mc->RemoveHandler(originalHandler);
   mc->AddHandler(handler);
 }
+
+// -----------------------------------------------------------------------------
+// FusRP: favorites and hotkeys (1-8) of the player's items. SkyMP rebuilds the
+// player's inventory from the server (connection, equipment refill...) and
+// that drops this local data: the gamemode saves it with FusrpGetFavorites and
+// puts it back with FusrpApplyFavorites. Hotkey -1 = favorite without a key.
+// -----------------------------------------------------------------------------
+namespace {
+RE::ExtraHotkey* FusrpFindHotkey(RE::InventoryEntryData* entry)
+{
+  if (!entry || !entry->extraLists) {
+    return nullptr;
+  }
+  for (auto* xList : *entry->extraLists) {
+    if (auto* x = xList ? xList->GetByType<RE::ExtraHotkey>() : nullptr) {
+      return x;
+    }
+  }
+  return nullptr;
+}
+}
+
+Napi::Value DevApi::FusrpGetFavorites(const Napi::CallbackInfo& info)
+{
+  auto result = Napi::Array::New(info.Env());
+  auto* player = RE::PlayerCharacter::GetSingleton();
+  auto* changes = player ? player->GetInventoryChanges() : nullptr;
+  if (!changes || !changes->entryList) {
+    return result;
+  }
+  uint32_t i = 0;
+  for (auto* entry : *changes->entryList) {
+    auto* hotkey = FusrpFindHotkey(entry);
+    if (!hotkey || !entry->GetObject()) {
+      continue;
+    }
+    auto item = Napi::Array::New(info.Env(), 2);
+    item.Set(0u, Napi::Number::New(info.Env(), entry->GetObject()->GetFormID()));
+    item.Set(1u, Napi::Number::New(info.Env(),
+                                   static_cast<int8_t>(hotkey->hotkey.underlying())));
+    result.Set(i++, item);
+  }
+  return result;
+}
+
+Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
+{
+  int applied = 0;
+  auto* player = RE::PlayerCharacter::GetSingleton();
+  auto* changes = player ? player->GetInventoryChanges() : nullptr;
+  if (!changes || !changes->entryList || !info[0].IsArray()) {
+    return Napi::Number::New(info.Env(), applied);
+  }
+  auto list = info[0].As<Napi::Array>();
+  for (uint32_t i = 0; i < list.Length(); ++i) {
+    auto pair = list.Get(i).As<Napi::Array>();
+    auto formId = pair.Get(0u).As<Napi::Number>().Uint32Value();
+    auto key = static_cast<int8_t>(pair.Get(1u).As<Napi::Number>().Int32Value());
+    for (auto* entry : *changes->entryList) {
+      if (!entry || !entry->GetObject() ||
+          entry->GetObject()->GetFormID() != formId) {
+        continue;
+      }
+      auto* hotkey = FusrpFindHotkey(entry);
+      if (!hotkey) {
+        // The game's own "add to favorites": creates the extra data needed.
+        RE::ExtraDataList* xList =
+          entry->extraLists && !entry->extraLists->empty()
+          ? entry->extraLists->front()
+          : nullptr;
+        changes->SetFavorite(entry, xList);
+        hotkey = FusrpFindHotkey(entry);
+      }
+      if (hotkey &&
+          static_cast<int8_t>(hotkey->hotkey.underlying()) != key) {
+        hotkey->hotkey = static_cast<RE::ExtraHotkey::Hotkey>(key);
+      }
+      ++applied;
+      break;
+    }
+  }
+  return Napi::Number::New(info.Env(), applied);
+}
