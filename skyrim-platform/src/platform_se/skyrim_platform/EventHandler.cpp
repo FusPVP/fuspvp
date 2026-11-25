@@ -95,6 +95,17 @@ public:
       "LevelUp Menu",
     };
     std::string_view name = event->menuName.c_str();
+    // Skills menu (constellations): blocked in FusRP. It cannot run unpaused
+    // (froze the game) and a paused menu would let a player freeze his game.
+    // Closed as soon as it opens; the client explains it in the chat
+    // (skymp5-client FusrpBlockedMenusService).
+    if (name == "StatsMenu") {
+      if (auto queue = RE::UIMessageQueue::GetSingleton()) {
+        queue->AddMessage(event->menuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+      }
+      spdlog::info("FusRP: StatsMenu blocked");
+      return RE::BSEventNotifyControl::kContinue;
+    }
     auto ui = RE::UI::GetSingleton();
     if (!ui || kKeepPause.contains(name)) {
       return RE::BSEventNotifyControl::kContinue;

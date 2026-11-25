@@ -58,6 +58,7 @@ import { ServerJsVerificationService } from "./services/services/serverJsVerific
 import { FusrpCharSelectService } from "./services/services/fusrpCharSelectService";
 import { FusrpNameplateService } from "./services/services/fusrpNameplateService";
 import { FusrpNoHavokService } from "./services/services/fusrpNoHavokService";
+import { FusrpBlockedMenusService } from "./services/services/fusrpBlockedMenusService";
 import { SweetTaffyEvalService } from "./services/services/sweetTaffyEvalService";
 
 once("update", () => {
@@ -123,6 +124,7 @@ const main = () => {
       new FusrpCharSelectService(sp, controller), // FusRP: character selection in the main menu
       new FusrpNameplateService(sp, controller), // FusRP: nicknames drawn by the HUD page
       new FusrpNoHavokService(sp, controller), // FusRP: no Havok physics on world objects
+      new FusrpBlockedMenusService(sp, controller), // FusRP: explains blocked menus (skills)
     ];
     SpApiInteractor.setup(listeners);
   } catch (e) {
