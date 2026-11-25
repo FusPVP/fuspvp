@@ -244,17 +244,39 @@ void DevApi::DisableCtrlPrtScnHotkey()
 // puts it back with FusrpApplyFavorites. Hotkey -1 = favorite without a key.
 // -----------------------------------------------------------------------------
 namespace {
-RE::ExtraHotkey* FusrpFindHotkey(RE::InventoryEntryData* entry)
+// An item's favorite / hotkey is an ExtraHotkey in one of its extra lists.
+// Equipping / unequipping splits and merges these lists: an item could end up
+// with several ExtraHotkey (one stale), and the game then refused to bind it.
+std::vector<std::pair<RE::ExtraDataList*, RE::ExtraHotkey*>> FusrpHotkeysOf(
+  RE::InventoryEntryData* entry)
 {
+  std::vector<std::pair<RE::ExtraDataList*, RE::ExtraHotkey*>> out;
   if (!entry || !entry->extraLists) {
-    return nullptr;
+    return out;
   }
   for (auto* xList : *entry->extraLists) {
     if (auto* x = xList ? xList->GetByType<RE::ExtraHotkey>() : nullptr) {
-      return x;
+      out.emplace_back(xList, x);
     }
   }
-  return nullptr;
+  return out;
+}
+
+int8_t FusrpKeyOf(RE::ExtraHotkey* x)
+{
+  return static_cast<int8_t>(x->hotkey.underlying());
+}
+
+/** Bound key if any list has one, else -1 (favorite without key). */
+int8_t FusrpEntryKey(RE::InventoryEntryData* entry)
+{
+  int8_t key = -1;
+  for (auto& [xList, x] : FusrpHotkeysOf(entry)) {
+    if (FusrpKeyOf(x) >= 0) {
+      key = FusrpKeyOf(x);
+    }
+  }
+  return key;
 }
 }
 
@@ -268,14 +290,12 @@ Napi::Value DevApi::FusrpGetFavorites(const Napi::CallbackInfo& info)
   }
   uint32_t i = 0;
   for (auto* entry : *changes->entryList) {
-    auto* hotkey = FusrpFindHotkey(entry);
-    if (!hotkey || !entry->GetObject()) {
+    if (!entry || !entry->GetObject() || FusrpHotkeysOf(entry).empty()) {
       continue;
     }
     auto item = Napi::Array::New(info.Env(), 2);
     item.Set(0u, Napi::Number::New(info.Env(), entry->GetObject()->GetFormID()));
-    item.Set(1u, Napi::Number::New(info.Env(),
-                                   static_cast<int8_t>(hotkey->hotkey.underlying())));
+    item.Set(1u, Napi::Number::New(info.Env(), FusrpEntryKey(entry)));
     result.Set(i++, item);
   }
   return result;
@@ -294,28 +314,53 @@ Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
     auto pair = list.Get(i).As<Napi::Array>();
     auto formId = pair.Get(0u).As<Napi::Number>().Uint32Value();
     auto key = static_cast<int8_t>(pair.Get(1u).As<Napi::Number>().Int32Value());
+    RE::InventoryEntryData* target = nullptr;
     for (auto* entry : *changes->entryList) {
-      if (!entry || !entry->GetObject() ||
-          entry->GetObject()->GetFormID() != formId) {
-        continue;
+      if (entry && entry->GetObject() &&
+          entry->GetObject()->GetFormID() == formId) {
+        target = entry;
+        break;
       }
-      auto* hotkey = FusrpFindHotkey(entry);
-      if (!hotkey) {
-        // The game's own "add to favorites": creates the extra data needed.
-        RE::ExtraDataList* xList =
-          entry->extraLists && !entry->extraLists->empty()
-          ? entry->extraLists->front()
-          : nullptr;
-        changes->SetFavorite(entry, xList);
-        hotkey = FusrpFindHotkey(entry);
-      }
-      if (hotkey &&
-          static_cast<int8_t>(hotkey->hotkey.underlying()) != key) {
-        hotkey->hotkey = static_cast<RE::ExtraHotkey::Hotkey>(key);
-      }
-      ++applied;
-      break;
     }
+    if (!target) {
+      continue; // not (yet) in the inventory
+    }
+    // A key is unique: another item holding it loses it (keeps its favorite).
+    if (key >= 0) {
+      for (auto* entry : *changes->entryList) {
+        if (entry == target) {
+          continue;
+        }
+        for (auto& [xList, x] : FusrpHotkeysOf(entry)) {
+          if (FusrpKeyOf(x) == key) {
+            x->hotkey = RE::ExtraHotkey::Hotkey::kUnbound;
+          }
+        }
+      }
+    }
+    auto hotkeys = FusrpHotkeysOf(target);
+    if (hotkeys.empty()) {
+      // The game's own "add to favorites": creates the extra data needed.
+      RE::ExtraDataList* xList =
+        target->extraLists && !target->extraLists->empty()
+        ? target->extraLists->front()
+        : nullptr;
+      changes->SetFavorite(target, xList);
+      hotkeys = FusrpHotkeysOf(target);
+    }
+    if (hotkeys.empty()) {
+      continue;
+    }
+    // Only one ExtraHotkey per item (stale duplicates removed).
+    for (size_t k = 1; k < hotkeys.size(); ++k) {
+      hotkeys[k].first->RemoveByType(RE::ExtraDataType::kHotkey);
+    }
+    if (hotkeys.size() > 1) {
+      spdlog::info("FusRP: {} duplicate hotkey(s) removed on {:x}",
+                   hotkeys.size() - 1, formId);
+    }
+    hotkeys[0].second->hotkey = static_cast<RE::ExtraHotkey::Hotkey>(key);
+    ++applied;
   }
   return Napi::Number::New(info.Env(), applied);
 }

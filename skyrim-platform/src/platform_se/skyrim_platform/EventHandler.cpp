@@ -69,8 +69,8 @@ namespace {
 // everything around him freezes locally, which cheaters used to freeze other
 // players. The pause flag is removed from every menu when it opens and the
 // game's pause counter is recomputed, so the world keeps running behind the
-// menu (like "Skyrim Souls"). Loading screens, the main menu and the
-// character creation keep their normal behavior.
+// menu (like "Skyrim Souls"). Only loading screens and the main menu keep
+// their normal behavior.
 class FusrpUnpausedMenus : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
 {
 public:
@@ -84,20 +84,36 @@ public:
     const RE::MenuOpenCloseEvent* event,
     RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
   {
-    if (!event || !event->opening) {
+    if (!event) {
       return RE::BSEventNotifyControl::kContinue;
     }
-    // StatsMenu / LevelUp Menu (skill constellations): the camera is moved to
-    // the sky, the game froze when they ran unpaused (25/11/2026).
-    // FavoritesMenu: assigning a 1-8 key to a favorite did nothing unpaused
-    // (the key went to the in-game hotkey handler instead).
-    // Journal Menu (Esc menu: settings, quit): froze the game unpaused.
-    static const std::set<std::string_view> kKeepPause = {
-      "Main Menu",    "Loading Menu",  "Mist Menu",     "Fader Menu",
-      "Credits Menu", "RaceSex Menu",  "Tutorial Menu", "StatsMenu",
-      "LevelUp Menu", "FavoritesMenu", "Journal Menu",
-    };
     std::string_view name = event->menuName.c_str();
+
+    // Favorites menu without pause: the in-game 1-8 hotkey handler took the
+    // key before the menu could assign it. It is unregistered while the menu
+    // is open, then registered again.
+    if (name == "FavoritesMenu") {
+      if (auto mc = RE::MenuControls::GetSingleton();
+          mc && mc->favoritesHandler) {
+        if (event->opening) {
+          mc->UnregisterHandler(mc->favoritesHandler.get());
+        } else {
+          mc->RegisterHandler(mc->favoritesHandler.get());
+        }
+      }
+    }
+    if (!event->opening) {
+      return RE::BSEventNotifyControl::kContinue;
+    }
+
+    // Vanilla tutorials (first map opening, etc.): closed at once.
+    if (name == "Tutorial Menu") {
+      if (auto queue = RE::UIMessageQueue::GetSingleton()) {
+        queue->AddMessage(event->menuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+      }
+      return RE::BSEventNotifyControl::kContinue;
+    }
+
     // Skills menu (constellations): blocked in FusRP. It cannot run unpaused
     // (froze the game) and a paused menu would let a player freeze his game.
     // Closed as soon as it opens; the client explains it in the chat
@@ -109,6 +125,11 @@ public:
       spdlog::info("FusRP: StatsMenu blocked");
       return RE::BSEventNotifyControl::kContinue;
     }
+
+    // Only loading screens and the main menu keep their pause.
+    static const std::set<std::string_view> kKeepPause = {
+      "Main Menu", "Loading Menu", "Mist Menu", "Fader Menu", "Credits Menu",
+    };
     auto ui = RE::UI::GetSingleton();
     if (!ui || kKeepPause.contains(name)) {
       return RE::BSEventNotifyControl::kContinue;
@@ -116,6 +137,10 @@ public:
     auto menu = ui->GetMenu(name);
     if (menu && menu->PausesGame()) {
       menu->menuFlags.reset(RE::UI_MENU_FLAGS::kPausesGame);
+      // Esc menu: "freeze frame" = the world is no longer rendered and the
+      // game waits for the pause; without pause it got stuck (25/11/2026).
+      menu->menuFlags.reset(RE::UI_MENU_FLAGS::kFreezeFramePause,
+                            RE::UI_MENU_FLAGS::kFreezeFrameBackground);
       // Whatever the order (counter increased before or after this event),
       // the counter must equal the number of open menus that still pause.
       std::uint32_t pausing = 0;
@@ -140,6 +165,13 @@ void EventHandler::HandleSKSEMessage(SKSE::MessagingInterface::Message* msg)
       TickHandler::GetSingleton()->Update();
       if (auto ui = RE::UI::GetSingleton()) {
         ui->AddEventSink<RE::MenuOpenCloseEvent>(FusrpUnpausedMenus::GetSingleton());
+      }
+      // FusRP: no vanilla tutorials / help messages (in memory only: the
+      // player's SkyrimPrefs.ini, shared with his normal Skyrim, is untouched).
+      if (auto prefs = RE::INIPrefSettingCollection::GetSingleton()) {
+        if (auto setting = prefs->GetSetting("bShowTutorials:Interface")) {
+          setting->data.b = false;
+        }
       }
 
       EventManager::Init();
