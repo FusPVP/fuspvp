@@ -45,6 +45,16 @@ static bool FusrpIsGodMode(const MpObjectReference& target)
     "true";
 }
 
+// FusRP: protection after a load or a forced move (entering / leaving a
+// cave, teleport, respawn), set by the gamemode with
+// mp.set(actorId, "private.fusrpProtected", true): the protected player
+// neither takes nor deals damage (see fusrp-gamemode core/protection.ts).
+static bool FusrpIsProtected(const MpObjectReference& actor)
+{
+  return actor.GetDynamicFields().GetValueDump("private.fusrpProtected") ==
+    "true";
+}
+
 MpActor* ActionListener::SendToNeighbours(uint32_t idx,
                                           Networking::UserId userId,
                                           Networking::PacketData data,
@@ -1270,7 +1280,8 @@ void ActionListener::OnSpellHit(MpActor* aggressor,
   float damage =
     partOne.CalculateDamage(*aggressor, *targetActorPtr, spellCastData);
   damage = damage <= 0.f ? 0.f : damage;
-  if (FusrpIsGodMode(*targetActorPtr)) {
+  if (FusrpIsGodMode(*targetActorPtr) || FusrpIsProtected(*targetActorPtr) ||
+      FusrpIsProtected(*aggressor)) {
     damage = 0.f;
   }
 
@@ -1432,7 +1443,8 @@ void ActionListener::OnWeaponHit(MpActor* aggressor,
 
   float damage = partOne.CalculateDamage(*aggressor, targetActor, hitData);
   damage = damage < 0.f ? 0.f : damage;
-  if (isArrowBlockedByShield || FusrpIsGodMode(targetActor)) {
+  if (isArrowBlockedByShield || FusrpIsGodMode(targetActor) ||
+      FusrpIsProtected(targetActor) || FusrpIsProtected(*aggressor)) {
     damage = 0.f;
   }
   float outBaseHealth = 0.f;
