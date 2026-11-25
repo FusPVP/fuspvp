@@ -89,19 +89,6 @@ public:
     }
     std::string_view name = event->menuName.c_str();
 
-    // Favorites menu without pause: the in-game 1-8 hotkey handler took the
-    // key before the menu could assign it. It is unregistered while the menu
-    // is open, then registered again.
-    if (name == "FavoritesMenu") {
-      if (auto mc = RE::MenuControls::GetSingleton();
-          mc && mc->favoritesHandler) {
-        if (event->opening) {
-          mc->UnregisterHandler(mc->favoritesHandler.get());
-        } else {
-          mc->RegisterHandler(mc->favoritesHandler.get());
-        }
-      }
-    }
     if (!event->opening) {
       return RE::BSEventNotifyControl::kContinue;
     }
@@ -158,6 +145,34 @@ public:
 };
 }
 
+namespace {
+// FusRP: favorites menu without pause. FavoritesMenu::CanProcess (vfunc 1 of
+// its MenuEventHandler vtable) rejects the 1-8 keys when the game is not
+// paused: 2-byte conditional jump at +0x15, replaced by two NOPs, as done by
+// Skyrim Souls RE ("Fix for hotkeys not working"). Patched only if the bytes
+// are really a short conditional jump (other game version: left untouched).
+void FusrpPatchFavoritesHotkeys()
+{
+  REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_FavoritesMenu[1] };
+  auto fn = *reinterpret_cast<std::uintptr_t*>(vtbl.address() + 1 * 8);
+  auto* bytes = reinterpret_cast<const std::uint8_t*>(fn);
+  std::string dump;
+  for (int i = 0; i < 0x20; ++i) {
+    dump += fmt::format("{:02x} ", bytes[i]);
+  }
+  spdlog::info("FusRP: FavoritesMenu::CanProcess bytes: {}", dump);
+  const std::uint8_t op = bytes[0x15];
+  if (op == 0x74 || op == 0x75) {
+    REL::safe_write(fn + 0x15, std::uint16_t(0x9090));
+    spdlog::info("FusRP: favorites hotkeys patch applied (jcc {:02x})", op);
+  } else if (op == 0x90 && bytes[0x16] == 0x90) {
+    spdlog::info("FusRP: favorites hotkeys patch already applied");
+  } else {
+    spdlog::warn("FusRP: favorites hotkeys patch NOT applied (byte {:02x})", op);
+  }
+}
+}
+
 void EventHandler::HandleSKSEMessage(SKSE::MessagingInterface::Message* msg)
 {
   switch (msg->type) {
@@ -166,6 +181,7 @@ void EventHandler::HandleSKSEMessage(SKSE::MessagingInterface::Message* msg)
       if (auto ui = RE::UI::GetSingleton()) {
         ui->AddEventSink<RE::MenuOpenCloseEvent>(FusrpUnpausedMenus::GetSingleton());
       }
+      FusrpPatchFavoritesHotkeys();
       // FusRP: no vanilla tutorials / help messages (in memory only: the
       // player's SkyrimPrefs.ini, shared with his normal Skyrim, is untouched).
       if (auto prefs = RE::INIPrefSettingCollection::GetSingleton()) {
