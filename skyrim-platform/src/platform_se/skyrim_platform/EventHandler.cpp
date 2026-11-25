@@ -87,9 +87,12 @@ public:
     if (!event || !event->opening) {
       return RE::BSEventNotifyControl::kContinue;
     }
+    // StatsMenu / LevelUp Menu (skill constellations): the camera is moved to
+    // the sky, the game froze when they ran unpaused (25/11/2026).
     static const std::set<std::string_view> kKeepPause = {
       "Main Menu",    "Loading Menu", "Mist Menu",     "Fader Menu",
-      "Credits Menu", "RaceSex Menu", "Tutorial Menu",
+      "Credits Menu", "RaceSex Menu", "Tutorial Menu", "StatsMenu",
+      "LevelUp Menu",
     };
     std::string_view name = event->menuName.c_str();
     auto ui = RE::UI::GetSingleton();
