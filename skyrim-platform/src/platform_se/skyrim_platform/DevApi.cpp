@@ -1,3 +1,4 @@
+#include <set>
 #include "DevApi.h"
 #include "FileUtils.h"
 #include "InvalidArgumentException.h"
@@ -363,4 +364,58 @@ Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
     ++applied;
   }
   return Napi::Number::New(info.Env(), applied);
+}
+
+// -----------------------------------------------------------------------------
+// FusRP: the map only shows what is playable. The given map markers (points
+// of interest) are shown as discovered; every other marker (cities, forbidden
+// places...) is disabled, like Bethesda's markers hidden until a quest: not
+// shown, never discovered, even when the player goes there. Called again
+// regularly by the gamemode (a marker could be re-enabled).
+// Returns the number of markers hidden.
+// -----------------------------------------------------------------------------
+Napi::Value DevApi::FusrpApplyMapMarkers(const Napi::CallbackInfo& info)
+{
+  static std::vector<RE::FormID> markers; // all map markers, found once
+  if (markers.empty()) {
+    auto [forms, lock] = RE::TESForm::GetAllForms();
+    RE::BSReadLockGuard guard(lock);
+    for (auto& [id, form] : *forms) {
+      auto* ref = form ? form->AsReference() : nullptr;
+      if (ref && ref->extraList.HasType(RE::ExtraDataType::kMapMarker)) {
+        markers.push_back(id);
+      }
+    }
+    spdlog::info("FusRP: {} map markers found", markers.size());
+  }
+  std::set<RE::FormID> shown;
+  if (info[0].IsArray()) {
+    auto list = info[0].As<Napi::Array>();
+    for (uint32_t i = 0; i < list.Length(); ++i) {
+      shown.insert(list.Get(i).As<Napi::Number>().Uint32Value());
+    }
+  }
+  int hidden = 0;
+  for (auto id : markers) {
+    auto* ref = RE::TESForm::LookupByID<RE::TESObjectREFR>(id);
+    auto* x = ref ? ref->extraList.GetByType<RE::ExtraMapMarker>() : nullptr;
+    if (!x || !x->mapData) {
+      continue;
+    }
+    if (shown.contains(id)) {
+      if (ref->IsDisabled()) {
+        ref->Enable(false);
+      }
+      x->mapData->flags.set(RE::MapMarkerData::Flag::kVisible,
+                            RE::MapMarkerData::Flag::kCanTravelTo);
+    } else {
+      x->mapData->flags.reset(RE::MapMarkerData::Flag::kVisible,
+                              RE::MapMarkerData::Flag::kCanTravelTo);
+      if (!ref->IsDisabled()) {
+        ref->Disable();
+      }
+      ++hidden;
+    }
+  }
+  return Napi::Number::New(info.Env(), hidden);
 }

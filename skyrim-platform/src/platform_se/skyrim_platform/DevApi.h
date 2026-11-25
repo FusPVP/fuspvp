@@ -23,6 +23,8 @@ void DisableCtrlPrtScnHotkey();
 // FusRP: favorites and 1-8 keys of the player's items (see DevApi.cpp).
 Napi::Value FusrpGetFavorites(const Napi::CallbackInfo& info);
 Napi::Value FusrpApplyFavorites(const Napi::CallbackInfo& info);
+// FusRP: only the given map markers exist on the map (see DevApi.cpp).
+Napi::Value FusrpApplyMapMarkers(const Napi::CallbackInfo& info);
 
 using NativeExportsMap =
   std::map<std::string, std::function<Napi::Object(const Napi::Object&)>>;
@@ -75,6 +77,9 @@ inline void Register(Napi::Env env, Napi::Object& exports,
   exports.Set("fusrpApplyFavorites",
               Napi::Function::New(
                 env, NapiHelper::WrapCppExceptions(FusrpApplyFavorites)));
+  exports.Set("fusrpApplyMapMarkers",
+              Napi::Function::New(
+                env, NapiHelper::WrapCppExceptions(FusrpApplyMapMarkers)));
   exports.Set("blockPapyrusEvents",
               Napi::Function::New(
                 env, NapiHelper::WrapCppExceptions(BlockPapyrusEvents)));
