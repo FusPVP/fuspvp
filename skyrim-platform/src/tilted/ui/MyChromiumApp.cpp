@@ -296,11 +296,25 @@ bool MyChromiumApp::LoadUrl(const char* url) noexcept
 // the game came back from loading with a dead keyboard (the mouse kept
 // working) until its window was deactivated and reactivated (alt+tab). Do
 // the same automatically, several times while the game loads.
+// In fullscreen, a deactivation minimizes the game (visible blink): only the
+// activation messages are sent there. Windowed, the full cycle is sent.
+static bool FusrpCoversMonitor(HWND game)
+{
+  RECT win{};
+  MONITORINFO mi{ sizeof(mi) };
+  if (!GetWindowRect(game, &win) ||
+      !GetMonitorInfoW(MonitorFromWindow(game, MONITOR_DEFAULTTONEAREST), &mi)) {
+    return true; // unknown: never risk the blink
+  }
+  return win.left <= mi.rcMonitor.left && win.top <= mi.rcMonitor.top &&
+    win.right >= mi.rcMonitor.right && win.bottom >= mi.rcMonitor.bottom;
+}
+
 void FusrpRefreshKeyboardFocus()
 {
   std::thread([] {
+    int elapsed = 0;
     for (int delayMs : { 1000, 4000, 8000, 14000 }) {
-      static thread_local int elapsed = 0;
       std::this_thread::sleep_for(std::chrono::milliseconds(delayMs - elapsed));
       elapsed = delayMs;
       HWND game = FindWindowW(L"Skyrim Special Edition", nullptr);
@@ -309,12 +323,15 @@ void FusrpRefreshKeyboardFocus()
                      delayMs, (void*)game, (void*)GetForegroundWindow());
         continue; // the player switched to another window: leave it alone
       }
-      SendMessageW(game, WM_ACTIVATEAPP, FALSE, 0);
-      SendMessageW(game, WM_ACTIVATE, WA_INACTIVE, 0);
-      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      const bool fullscreen = FusrpCoversMonitor(game);
+      if (!fullscreen) {
+        SendMessageW(game, WM_ACTIVATEAPP, FALSE, 0);
+        SendMessageW(game, WM_ACTIVATE, WA_INACTIVE, 0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      }
       SendMessageW(game, WM_ACTIVATEAPP, TRUE, 0);
       SendMessageW(game, WM_ACTIVATE, WA_ACTIVE, 0);
-      spdlog::info("FusRP: keyboard focus refreshed ({} ms)", delayMs);
+      spdlog::info("FusRP: keyboard focus refreshed ({} ms, fullscreen {})", delayMs, fullscreen);
     }
   }).detach();
 }

@@ -70,7 +70,12 @@ Napi::Value BrowserApiTilted::SetFocused(const Napi::CallbackInfo& info)
       }
     } else {
       // FusRP: give the keyboard back to the game (see MyChromiumApp.cpp).
-      CEFUtils::FusrpRefreshKeyboardFocus();
+      // Only needed after the character selection, i.e. while the main menu
+      // is open (start of the game, reconnection). Not for the chat or the
+      // admin console: the refresh would blink the game in fullscreen.
+      if (ui->IsMenuOpen(RE::MainMenu::MENU_NAME)) {
+        CEFUtils::FusrpRefreshKeyboardFocus();
+      }
       if (g_cursorIsOpenByFocus) {
         msgQ->AddMessage(RE::CursorMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide,
                          NULL);
