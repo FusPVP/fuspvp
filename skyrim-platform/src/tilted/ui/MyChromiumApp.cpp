@@ -296,8 +296,12 @@ bool MyChromiumApp::LoadUrl(const char* url) noexcept
 // the game came back from loading with a dead keyboard (the mouse kept
 // working) until its window was deactivated and reactivated (alt+tab). Do
 // the same automatically, several times while the game loads.
-// In fullscreen, a deactivation minimizes the game (visible blink): only the
-// activation messages are sent there. Windowed, the full cycle is sent.
+// Fullscreen: NO message at all. Fake (de)activation messages sent to an
+// exclusive fullscreen window during the load first made it blink, then
+// froze the whole desktop (black screen, busy cursor, foreground lost:
+// skyrim-platform.log of 25/11/2026 showed SendMessage blocked 7 s then 30 s).
+// There, only the input re-acquisition done in RunTasks remains.
+// Windowed: the full cycle, with a timeout so a busy game never blocks us.
 static bool FusrpCoversMonitor(HWND game)
 {
   RECT win{};
@@ -323,15 +327,19 @@ void FusrpRefreshKeyboardFocus()
                      delayMs, (void*)game, (void*)GetForegroundWindow());
         continue; // the player switched to another window: leave it alone
       }
-      const bool fullscreen = FusrpCoversMonitor(game);
-      if (!fullscreen) {
-        SendMessageW(game, WM_ACTIVATEAPP, FALSE, 0);
-        SendMessageW(game, WM_ACTIVATE, WA_INACTIVE, 0);
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      if (FusrpCoversMonitor(game)) {
+        spdlog::info("FusRP: keyboard refresh skipped ({} ms, fullscreen)", delayMs);
+        return; // never touch a fullscreen window (see above)
       }
-      SendMessageW(game, WM_ACTIVATEAPP, TRUE, 0);
-      SendMessageW(game, WM_ACTIVATE, WA_ACTIVE, 0);
-      spdlog::info("FusRP: keyboard focus refreshed ({} ms, fullscreen {})", delayMs, fullscreen);
+      auto send = [game](UINT msg, WPARAM wp) {
+        DWORD_PTR result = 0;
+        return SendMessageTimeoutW(game, msg, wp, 0, SMTO_ABORTIFHUNG, 500, &result) != 0;
+      };
+      bool ok = send(WM_ACTIVATEAPP, FALSE) && send(WM_ACTIVATE, WA_INACTIVE);
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      ok = send(WM_ACTIVATEAPP, TRUE) && send(WM_ACTIVATE, WA_ACTIVE) && ok;
+      spdlog::info("FusRP: keyboard focus refreshed ({} ms, windowed, {})", delayMs,
+                   ok ? "ok" : "timeout");
     }
   }).detach();
 }
