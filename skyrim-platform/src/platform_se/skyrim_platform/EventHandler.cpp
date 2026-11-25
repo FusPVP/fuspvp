@@ -1,4 +1,5 @@
 #include "EventHandler.h"
+#include <set>
 #include "EventManager.h"
 #include "EventsApi.h"
 #include "JsUtils.h"
@@ -62,11 +63,67 @@ void EventHandler::SendEventConsoleMsg(const char* msg)
   });
 }
 
+namespace {
+// FusRP: no pause in multiplayer. Skyrim pauses the game while most menus
+// are open (inventory, map, journal / Esc menu, magic...): the player and
+// everything around him freezes locally, which cheaters used to freeze other
+// players. The pause flag is removed from every menu when it opens and the
+// game's pause counter is recomputed, so the world keeps running behind the
+// menu (like "Skyrim Souls"). Loading screens, the main menu and the
+// character creation keep their normal behavior.
+class FusrpUnpausedMenus : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
+{
+public:
+  static FusrpUnpausedMenus* GetSingleton()
+  {
+    static FusrpUnpausedMenus singleton;
+    return &singleton;
+  }
+
+  RE::BSEventNotifyControl ProcessEvent(
+    const RE::MenuOpenCloseEvent* event,
+    RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
+  {
+    if (!event || !event->opening) {
+      return RE::BSEventNotifyControl::kContinue;
+    }
+    static const std::set<std::string_view> kKeepPause = {
+      "Main Menu",    "Loading Menu", "Mist Menu",     "Fader Menu",
+      "Credits Menu", "RaceSex Menu", "Tutorial Menu",
+    };
+    std::string_view name = event->menuName.c_str();
+    auto ui = RE::UI::GetSingleton();
+    if (!ui || kKeepPause.contains(name)) {
+      return RE::BSEventNotifyControl::kContinue;
+    }
+    auto menu = ui->GetMenu(name);
+    if (menu && menu->PausesGame()) {
+      menu->menuFlags.reset(RE::UI_MENU_FLAGS::kPausesGame);
+      // Whatever the order (counter increased before or after this event),
+      // the counter must equal the number of open menus that still pause.
+      std::uint32_t pausing = 0;
+      for (auto& m : ui->menuStack) {
+        if (m && m->PausesGame()) {
+          ++pausing;
+        }
+      }
+      ui->numPausesGame = pausing;
+      spdlog::info("FusRP: menu '{}' no longer pauses the game (pauses: {})",
+                   name, pausing);
+    }
+    return RE::BSEventNotifyControl::kContinue;
+  }
+};
+}
+
 void EventHandler::HandleSKSEMessage(SKSE::MessagingInterface::Message* msg)
 {
   switch (msg->type) {
     case SKSE::MessagingInterface::kDataLoaded: {
       TickHandler::GetSingleton()->Update();
+      if (auto ui = RE::UI::GetSingleton()) {
+        ui->AddEventSink<RE::MenuOpenCloseEvent>(FusrpUnpausedMenus::GetSingleton());
+      }
 
       EventManager::Init();
       SendSimpleEventOnTick("skyrimLoaded");
