@@ -6,6 +6,8 @@
 #include <chrono>
 #include <thread>
 
+#include <shlobj.h>
+
 #include <spdlog/spdlog.h>
 
 #include <DInputHook.hpp>
@@ -296,22 +298,26 @@ bool MyChromiumApp::LoadUrl(const char* url) noexcept
 // the game came back from loading with a dead keyboard (the mouse kept
 // working) until its window was deactivated and reactivated (alt+tab). Do
 // the same automatically, several times while the game loads.
-// Fullscreen: NO message at all. Fake (de)activation messages sent to an
+// Exclusive fullscreen: NO message at all. Fake (de)activation messages sent to an
 // exclusive fullscreen window during the load first made it blink, then
 // froze the whole desktop (black screen, busy cursor, foreground lost:
 // skyrim-platform.log of 25/11/2026 showed SendMessage blocked 7 s then 30 s).
 // There, only the input re-acquisition done in RunTasks remains.
-// Windowed: the full cycle, with a timeout so a busy game never blocks us.
-static bool FusrpCoversMonitor(HWND game)
+// Windowed / borderless: the full cycle, with a timeout so a busy game never
+// blocks us.
+
+// Exclusive fullscreen = "bFull Screen=1" in SkyrimPrefs.ini (bBorderless
+// only applies to windowed mode). Borderless "fullscreen" is a normal window:
+// the (de)activation cycle is safe there.
+static bool FusrpExclusiveFullscreen()
 {
-  RECT win{};
-  MONITORINFO mi{ sizeof(mi) };
-  if (!GetWindowRect(game, &win) ||
-      !GetMonitorInfoW(MonitorFromWindow(game, MONITOR_DEFAULTTONEAREST), &mi)) {
-    return true; // unknown: never risk the blink
+  wchar_t docs[MAX_PATH];
+  if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs))) {
+    return true; // unknown: never risk it
   }
-  return win.left <= mi.rcMonitor.left && win.top <= mi.rcMonitor.top &&
-    win.right >= mi.rcMonitor.right && win.bottom >= mi.rcMonitor.bottom;
+  std::wstring prefs = std::wstring(docs) +
+    L"\\My Games\\Skyrim Special Edition\\SkyrimPrefs.ini";
+  return GetPrivateProfileIntW(L"Display", L"bFull Screen", 1, prefs.c_str()) != 0;
 }
 
 void FusrpRefreshKeyboardFocus()
@@ -327,9 +333,9 @@ void FusrpRefreshKeyboardFocus()
                      delayMs, (void*)game, (void*)GetForegroundWindow());
         continue; // the player switched to another window: leave it alone
       }
-      if (FusrpCoversMonitor(game)) {
-        spdlog::info("FusRP: keyboard refresh skipped ({} ms, fullscreen)", delayMs);
-        return; // never touch a fullscreen window (see above)
+      if (FusrpExclusiveFullscreen()) {
+        spdlog::info("FusRP: keyboard refresh skipped ({} ms, exclusive fullscreen)", delayMs);
+        return; // never touch an exclusive fullscreen window (see above)
       }
       auto send = [game](UINT msg, WPARAM wp) {
         DWORD_PTR result = 0;
