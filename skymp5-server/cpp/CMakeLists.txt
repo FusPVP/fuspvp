@@ -23,16 +23,16 @@ if(WIN32)
 endif()
 
 #
-# fusrp_loadbot (FusRP network load test, see loadbot/main.cpp)
+# fuspvp_loadbot (FusPvP network load test, see loadbot/main.cpp)
 #
 
 if(WIN32)
   file(GLOB_RECURSE src "loadbot/*")
-  add_executable(fusrp_loadbot ${src})
-  target_link_libraries(fusrp_loadbot PUBLIC mp_common)
-  target_link_libraries(fusrp_loadbot PUBLIC server_guest_lib) # messages depend on it (Inventory.cpp)
-  apply_default_settings(TARGETS fusrp_loadbot)
-  list(APPEND VCPKG_DEPENDENT fusrp_loadbot)
+  add_executable(fuspvp_loadbot ${src})
+  target_link_libraries(fuspvp_loadbot PUBLIC mp_common)
+  target_link_libraries(fuspvp_loadbot PUBLIC server_guest_lib) # messages depend on it (Inventory.cpp)
+  apply_default_settings(TARGETS fuspvp_loadbot)
+  list(APPEND VCPKG_DEPENDENT fuspvp_loadbot)
 endif()
 
 #

@@ -232,14 +232,14 @@ ScampServer::ScampServer(const Napi::CallbackInfo& info)
                    spdlog::level::to_string_view(logger->level()));
     }
 
-    // FusRP: explicit list of NPC references to load (PvE clear zones).
-    if (serverSettings.find("fusrpNpcRefs") != serverSettings.end() &&
-        serverSettings.at("fusrpNpcRefs").is_array()) {
-      for (const auto& ref : serverSettings.at("fusrpNpcRefs")) {
-        partOne->worldState.fusrpNpcRefs.insert(ref.get<uint32_t>());
+    // FusPvP: explicit list of NPC references to load (PvE clear zones).
+    if (serverSettings.find("fuspvpNpcRefs") != serverSettings.end() &&
+        serverSettings.at("fuspvpNpcRefs").is_array()) {
+      for (const auto& ref : serverSettings.at("fuspvpNpcRefs")) {
+        partOne->worldState.fuspvpNpcRefs.insert(ref.get<uint32_t>());
       }
-      spdlog::info("FusRP: {} NPC references allowed",
-                   partOne->worldState.fusrpNpcRefs.size());
+      spdlog::info("FusPvP: {} NPC references allowed",
+                   partOne->worldState.fuspvpNpcRefs.size());
     }
 
     if (serverSettings.find("npcEnabled") != serverSettings.end()) {

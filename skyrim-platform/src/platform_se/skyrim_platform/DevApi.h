@@ -20,11 +20,11 @@ Napi::Value BlockPapyrusEvents(const Napi::CallbackInfo& info);
 
 void DisableCtrlPrtScnHotkey();
 
-// FusRP: favorites and 1-8 keys of the player's items (see DevApi.cpp).
-Napi::Value FusrpGetFavorites(const Napi::CallbackInfo& info);
-Napi::Value FusrpApplyFavorites(const Napi::CallbackInfo& info);
-// FusRP: only the given map markers exist on the map (see DevApi.cpp).
-Napi::Value FusrpApplyMapMarkers(const Napi::CallbackInfo& info);
+// FusPvP: favorites and 1-8 keys of the player's items (see DevApi.cpp).
+Napi::Value FuspvpGetFavorites(const Napi::CallbackInfo& info);
+Napi::Value FuspvpApplyFavorites(const Napi::CallbackInfo& info);
+// FusPvP: only the given map markers exist on the map (see DevApi.cpp).
+Napi::Value FuspvpApplyMapMarkers(const Napi::CallbackInfo& info);
 
 using NativeExportsMap =
   std::map<std::string, std::function<Napi::Object(const Napi::Object&)>>;
@@ -71,15 +71,15 @@ inline void Register(Napi::Env env, Napi::Object& exports,
                             DisableCtrlPrtScnHotkey();
                             return info.Env().Undefined();
                           })));
-  exports.Set("fusrpGetFavorites",
+  exports.Set("fuspvpGetFavorites",
               Napi::Function::New(
-                env, NapiHelper::WrapCppExceptions(FusrpGetFavorites)));
-  exports.Set("fusrpApplyFavorites",
+                env, NapiHelper::WrapCppExceptions(FuspvpGetFavorites)));
+  exports.Set("fuspvpApplyFavorites",
               Napi::Function::New(
-                env, NapiHelper::WrapCppExceptions(FusrpApplyFavorites)));
-  exports.Set("fusrpApplyMapMarkers",
+                env, NapiHelper::WrapCppExceptions(FuspvpApplyFavorites)));
+  exports.Set("fuspvpApplyMapMarkers",
               Napi::Function::New(
-                env, NapiHelper::WrapCppExceptions(FusrpApplyMapMarkers)));
+                env, NapiHelper::WrapCppExceptions(FuspvpApplyMapMarkers)));
   exports.Set("blockPapyrusEvents",
               Napi::Function::New(
                 env, NapiHelper::WrapCppExceptions(BlockPapyrusEvents)));

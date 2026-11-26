@@ -55,10 +55,10 @@ import { SettingsService } from "./services/services/settingsService";
 import { SweetCameraEnforcementService } from "./services/services/sweetCameraEnforcementService";
 import { SweetTaffyNicknamesService } from "./services/services/sweetTaffyNicknamesService";
 import { ServerJsVerificationService } from "./services/services/serverJsVerificationService";
-import { FusrpCharSelectService } from "./services/services/fusrpCharSelectService";
-import { FusrpNameplateService } from "./services/services/fusrpNameplateService";
-import { FusrpNoHavokService } from "./services/services/fusrpNoHavokService";
-import { FusrpBlockedMenusService } from "./services/services/fusrpBlockedMenusService";
+import { FuspvpCharSelectService } from "./services/services/fuspvpCharSelectService";
+import { FuspvpNameplateService } from "./services/services/fuspvpNameplateService";
+import { FuspvpNoHavokService } from "./services/services/fuspvpNoHavokService";
+import { FuspvpBlockedMenusService } from "./services/services/fuspvpBlockedMenusService";
 import { SweetTaffyEvalService } from "./services/services/sweetTaffyEvalService";
 
 once("update", () => {
@@ -121,10 +121,10 @@ const main = () => {
       new ProfilingService(sp, controller),
       new SweetTaffyNicknamesService(sp, controller),
       new ServerJsVerificationService(sp, controller),
-      new FusrpCharSelectService(sp, controller), // FusRP: character selection in the main menu
-      new FusrpNameplateService(sp, controller), // FusRP: nicknames drawn by the HUD page
-      new FusrpNoHavokService(sp, controller), // FusRP: no Havok physics on world objects
-      new FusrpBlockedMenusService(sp, controller), // FusRP: explains blocked menus (skills)
+      new FuspvpCharSelectService(sp, controller), // FusPvP: character selection in the main menu
+      new FuspvpNameplateService(sp, controller), // FusPvP: nicknames drawn by the HUD page
+      new FuspvpNoHavokService(sp, controller), // FusPvP: no Havok physics on world objects
+      new FuspvpBlockedMenusService(sp, controller), // FusPvP: explains blocked menus (skills)
     ];
     SpApiInteractor.setup(listeners);
   } catch (e) {

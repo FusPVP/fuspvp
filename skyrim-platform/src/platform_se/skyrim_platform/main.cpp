@@ -400,7 +400,7 @@ public:
     if (auto app = service->GetMyChromiumApp())
       app->RunTasks();
 
-    // FusRP: no key repeat while the browser isn't focused, and forget keys
+    // FusPvP: no key repeat while the browser isn't focused, and forget keys
     // pressed before: a key release lost during a focus change used to repeat
     // forever (e.g. clicking the focused admin console button every frame).
     if (!CEFUtils::DInputHook::ChromeFocus()) {

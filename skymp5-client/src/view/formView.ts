@@ -400,16 +400,16 @@ export class FormView {
       Actor.from(refr)?.clearKeepOffsetFromActor();
     }
 
-    // FusRP: an NPC copy not hosted by this client keeps its server position
+    // FusPvP: an NPC copy not hosted by this client keeps its server position
     // (its animations are disabled above). Its own AI must not run, otherwise
     // it chases the player locally, sliding through walls, while the server
     // still has it far away (invulnerable, harmless). Players have an
     // appearance, NPCs do not.
     if (!model.appearance && !model.isMyClone) {
       const npcActor = Actor.from(refr);
-      if (npcActor && this.fusrpAiEnabled !== alreadyHosted) {
+      if (npcActor && this.fuspvpAiEnabled !== alreadyHosted) {
         npcActor.enableAI(alreadyHosted);
-        this.fusrpAiEnabled = alreadyHosted;
+        this.fuspvpAiEnabled = alreadyHosted;
       }
     }
 
@@ -572,15 +572,15 @@ export class FormView {
           NetImmerse.getNodeWorldPositionZ(refr, headPart, false) + 32
         ])[0];
         if (headScreenPos[2] > 0) {
-          // FusRP: nicknames are drawn by the FusRP HUD page (Montserrat font,
-          // voice dot), see FusrpNameplateService. Screen position in 0..1
+          // FusPvP: nicknames are drawn by the FusPvP HUD page (Montserrat font,
+          // voice dot), see FuspvpNameplateService. Screen position in 0..1
           // from the top-left corner; talking = voice range + 1 (0 = silent),
-          // set by the gamemode property "fusrpTalk".
+          // set by the gamemode property "fuspvpTalk".
           FormView.nameplates.set(this.refrId, {
             x: headScreenPos[0],
             y: 1 - headScreenPos[1],
             name: refr.getDisplayName(),
-            talking: (globalThis as any).fusrpTalking?.[this.refrId] ?? 0,
+            talking: (globalThis as any).fuspvpTalking?.[this.refrId] ?? 0,
             at: Date.now(),
           });
         } else {
@@ -607,7 +607,7 @@ export class FormView {
     FormView.nameplates.delete(this.refrId);
   }
 
-  /** Visible nicknames this frame, by local formId (read by FusrpNameplateService). */
+  /** Visible nicknames this frame, by local formId (read by FuspvpNameplateService). */
   public static readonly nameplates = new Map<number, { x: number; y: number; name: string; talking: number; at: number }>();
 
   private getAppearanceBasedBase(): number {
@@ -691,8 +691,8 @@ export class FormView {
   private lastWorldOrCell = 0;
   private spawnMoment = 0;
   private wasHostedByOther: boolean | undefined = undefined;
-  /** FusRP: AI state applied to this NPC copy (enabled only when hosted here). */
-  private fusrpAiEnabled: boolean | undefined = undefined;
+  /** FusPvP: AI state applied to this NPC copy (enabled only when hosted here). */
+  private fuspvpAiEnabled: boolean | undefined = undefined;
   private state = {};
   private localImmortal = false;
 

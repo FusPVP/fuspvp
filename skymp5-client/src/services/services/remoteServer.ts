@@ -353,7 +353,7 @@ export class RemoteServer extends ClientListener {
 
     let movement: Movement | undefined = undefined;
     // TODO: better check if it is an npc (not an object reference)
-    // FusRP: also for NPCs from the game files (refrId < 0xff000000, e.g. PvE
+    // FusPvP: also for NPCs from the game files (refrId < 0xff000000, e.g. PvE
     // clear zones). Without an initial movement their local copy was spawned
     // on the player ("Spawn NPC at player pos") instead of at its own place.
     if (msg.refrId !== undefined && msg.transform) {

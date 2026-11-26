@@ -64,19 +64,19 @@ void EventHandler::SendEventConsoleMsg(const char* msg)
 }
 
 namespace {
-// FusRP: no pause in multiplayer. Skyrim pauses the game while most menus
+// FusPvP: no pause in multiplayer. Skyrim pauses the game while most menus
 // are open (inventory, map, journal / Esc menu, magic...): the player and
 // everything around him freezes locally, which cheaters used to freeze other
 // players. The pause flag is removed from every menu when it opens and the
 // game's pause counter is recomputed, so the world keeps running behind the
 // menu (like "Skyrim Souls"). Only loading screens and the main menu keep
 // their normal behavior.
-class FusrpUnpausedMenus : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
+class FuspvpUnpausedMenus : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
 {
 public:
-  static FusrpUnpausedMenus* GetSingleton()
+  static FuspvpUnpausedMenus* GetSingleton()
   {
-    static FusrpUnpausedMenus singleton;
+    static FuspvpUnpausedMenus singleton;
     return &singleton;
   }
 
@@ -101,15 +101,15 @@ public:
       return RE::BSEventNotifyControl::kContinue;
     }
 
-    // Skills menu (constellations): blocked in FusRP. It cannot run unpaused
+    // Skills menu (constellations): blocked in FusPvP. It cannot run unpaused
     // (froze the game) and a paused menu would let a player freeze his game.
     // Closed as soon as it opens; the client explains it in the chat
-    // (skymp5-client FusrpBlockedMenusService).
+    // (skymp5-client FuspvpBlockedMenusService).
     if (name == "StatsMenu") {
       if (auto queue = RE::UIMessageQueue::GetSingleton()) {
         queue->AddMessage(event->menuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
       }
-      spdlog::info("FusRP: StatsMenu blocked");
+      spdlog::info("FusPvP: StatsMenu blocked");
       return RE::BSEventNotifyControl::kContinue;
     }
 
@@ -137,7 +137,7 @@ public:
         }
       }
       ui->numPausesGame = pausing;
-      spdlog::info("FusRP: menu '{}' no longer pauses the game (pauses: {})",
+      spdlog::info("FusPvP: menu '{}' no longer pauses the game (pauses: {})",
                    name, pausing);
     }
     return RE::BSEventNotifyControl::kContinue;
@@ -146,12 +146,12 @@ public:
 }
 
 namespace {
-// FusRP: favorites menu without pause. FavoritesMenu::CanProcess (vfunc 1 of
+// FusPvP: favorites menu without pause. FavoritesMenu::CanProcess (vfunc 1 of
 // its MenuEventHandler vtable) rejects the 1-8 keys when the game is not
 // paused: 2-byte conditional jump at +0x15, replaced by two NOPs, as done by
 // Skyrim Souls RE ("Fix for hotkeys not working"). Patched only if the bytes
 // are really a short conditional jump (other game version: left untouched).
-void FusrpPatchFavoritesHotkeys()
+void FuspvpPatchFavoritesHotkeys()
 {
   REL::Relocation<std::uintptr_t> vtbl{ RE::VTABLE_FavoritesMenu[1] };
   auto fn = *reinterpret_cast<std::uintptr_t*>(vtbl.address() + 1 * 8);
@@ -160,15 +160,15 @@ void FusrpPatchFavoritesHotkeys()
   for (int i = 0; i < 0x20; ++i) {
     dump += fmt::format("{:02x} ", bytes[i]);
   }
-  spdlog::info("FusRP: FavoritesMenu::CanProcess bytes: {}", dump);
+  spdlog::info("FusPvP: FavoritesMenu::CanProcess bytes: {}", dump);
   const std::uint8_t op = bytes[0x15];
   if (op == 0x74 || op == 0x75) {
     REL::safe_write(fn + 0x15, std::uint16_t(0x9090));
-    spdlog::info("FusRP: favorites hotkeys patch applied (jcc {:02x})", op);
+    spdlog::info("FusPvP: favorites hotkeys patch applied (jcc {:02x})", op);
   } else if (op == 0x90 && bytes[0x16] == 0x90) {
-    spdlog::info("FusRP: favorites hotkeys patch already applied");
+    spdlog::info("FusPvP: favorites hotkeys patch already applied");
   } else {
-    spdlog::warn("FusRP: favorites hotkeys patch NOT applied (byte {:02x})", op);
+    spdlog::warn("FusPvP: favorites hotkeys patch NOT applied (byte {:02x})", op);
   }
 }
 }
@@ -179,10 +179,10 @@ void EventHandler::HandleSKSEMessage(SKSE::MessagingInterface::Message* msg)
     case SKSE::MessagingInterface::kDataLoaded: {
       TickHandler::GetSingleton()->Update();
       if (auto ui = RE::UI::GetSingleton()) {
-        ui->AddEventSink<RE::MenuOpenCloseEvent>(FusrpUnpausedMenus::GetSingleton());
+        ui->AddEventSink<RE::MenuOpenCloseEvent>(FuspvpUnpausedMenus::GetSingleton());
       }
-      FusrpPatchFavoritesHotkeys();
-      // FusRP: no vanilla tutorials / help messages (in memory only: the
+      FuspvpPatchFavoritesHotkeys();
+      // FusPvP: no vanilla tutorials / help messages (in memory only: the
       // player's SkyrimPrefs.ini, shared with his normal Skyrim, is untouched).
       if (auto prefs = RE::INIPrefSettingCollection::GetSingleton()) {
         if (auto setting = prefs->GetSetting("bShowTutorials:Interface")) {

@@ -1,11 +1,11 @@
-// fusrp_loadbot - FusRP network load test: N bots connect to a SkyMP server
+// fuspvp_loadbot - FusPvP network load test: N bots connect to a SkyMP server
 // over the REAL network (SLikeNet UDP, same code and message encoding as the
 // game client: MpClientPlugin), log in (server in offlineMode, profileId),
 // then move like a player (position every 130 ms, attack animation every
 // ~2 s). Prints every second what the bots receive from the server (= what
 // the server sends out): messages/s and bytes/s.
 //
-// Usage: fusrp_loadbot <host> <port> <phases> <cluster|spread> <centerX> <centerY>
+// Usage: fuspvp_loadbot <host> <port> <phases> <cluster|spread> <centerX> <centerY>
 //   phases: "20:45,50:45,100:45" = 20 bots for 45 s, then 50, then 100...
 //   cluster: every bot within 20 m of (centerX, centerY);
 //   spread : random walk within 1500 m of (centerX, centerY).
@@ -113,10 +113,10 @@ void OnPacket(void* state, Networking::PacketType type,
     return;
   }
   if (result->msgType == MsgType::CustomPacket) {
-    // Existing character: FusRP asks "Play / Delete" before spawning.
+    // Existing character: FusPvP asks "Play / Delete" before spawning.
     auto* m = reinterpret_cast<CustomPacketMessage*>(result->message.get());
-    if (m->contentJsonDump.find("fusrpCharSelect") != std::string::npos) {
-      nlohmann::json content = { { "customPacketType", "fusrpCharChoice" },
+    if (m->contentJsonDump.find("fuspvpCharSelect") != std::string::npos) {
+      nlohmann::json content = { { "customPacketType", "fuspvpCharChoice" },
                                  { "choice", "play" } };
       SendJson(b, { { "t", static_cast<int>(MsgType::CustomPacket) },
                     { "contentJsonDump", content.dump() } },
@@ -215,7 +215,7 @@ void Move(Bot& b, bool cluster, double cx, double cy)
 int main(int argc, char** argv)
 {
   if (argc < 7) {
-    std::printf("usage: fusrp_loadbot <host> <port> <n:s,n:s,...> "
+    std::printf("usage: fuspvp_loadbot <host> <port> <n:s,n:s,...> "
                 "<cluster|spread> <centerX> <centerY>\n");
     return 1;
   }

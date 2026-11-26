@@ -454,12 +454,12 @@ bool WorldState::AttachEspmRecord(const espm::CombineBrowser& br,
 
   uint32_t formId = espm::utils::GetMappedId(record->GetId(), mapping);
 
-  // FusRP: only the NPC references listed by the gamemode exist (PvE clear
+  // FusPvP: only the NPC references listed by the gamemode exist (PvE clear
   // zones), not every NPC of the loaded files.
-  if (isNpc && !fusrpNpcRefs.empty() && !fusrpNpcRefs.count(formId)) {
+  if (isNpc && !fuspvpNpcRefs.empty() && !fuspvpNpcRefs.count(formId)) {
     if (optionalOutTrace) {
       *optionalOutTrace << fmt::format(
-        "AttachEspmRecord - NPC {:#x} not in fusrpNpcRefs\n", formId);
+        "AttachEspmRecord - NPC {:#x} not in fuspvpNpcRefs\n", formId);
     }
     return false;
   }
@@ -504,8 +504,8 @@ bool WorldState::AttachEspmRecord(const espm::CombineBrowser& br,
     for (auto fact : npcData.factions) {
       auto it = std::find(factionFormIds.begin(), factionFormIds.end(),
                           base.ToGlobalId(fact.formId));
-      // FusRP: NPCs listed in fusrpNpcRefs (clear zones) are always loaded.
-      if (it != factionFormIds.end() && !fusrpNpcRefs.count(formId)) {
+      // FusPvP: NPCs listed in fuspvpNpcRefs (clear zones) are always loaded.
+      if (it != factionFormIds.end() && !fuspvpNpcRefs.count(formId)) {
         logger->info("Skipping actor {:#x} because it's in faction {:#x}",
                      record->GetId(), *it);
         if (optionalOutTrace) {
@@ -537,7 +537,7 @@ bool WorldState::AttachEspmRecord(const espm::CombineBrowser& br,
     bool isBanned = std::find(bannedEspmCharacterRaceIds.begin(),
                               bannedEspmCharacterRaceIds.end(),
                               race) != bannedEspmCharacterRaceIds.end();
-    if (isBanned && !fusrpNpcRefs.count(formId)) {
+    if (isBanned && !fuspvpNpcRefs.count(formId)) {
       logger->info("Skipping actor {:#x} because it has banned race {:#x}",
                    record->GetId(), race);
       if (optionalOutTrace) {
@@ -1212,8 +1212,8 @@ bool WorldState::HasEspmFile(std::string_view filename) const noexcept
     espmFiles.end();
 }
 
-bool WorldState::FusrpIsClearNpc(const MpObjectReference& refr) const
+bool WorldState::FuspvpIsClearNpc(const MpObjectReference& refr) const
 {
-  return fusrpNpcRefs.count(refr.GetFormId()) > 0 ||
-    refr.GetDynamicFields().GetValueDump("private.fusrpClearNpc") == "true";
+  return fuspvpNpcRefs.count(refr.GetFormId()) > 0 ||
+    refr.GetDynamicFields().GetValueDump("private.fuspvpClearNpc") == "true";
 }

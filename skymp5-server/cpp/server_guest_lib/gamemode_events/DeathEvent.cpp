@@ -65,10 +65,10 @@ float DeathEvent::GetStaminaPercentageBeforeDeath() const noexcept
 
 void DeathEvent::OnFireSuccess(WorldState* worldState)
 {
-  // FusRP: clear-zone NPCs are respawned by the gamemode (zone reset), not
+  // FusPvP: clear-zone NPCs are respawned by the gamemode (zone reset), not
   // automatically a few seconds after their death.
   if (actor && worldState &&
-      worldState->FusrpIsClearNpc(*actor)) {
+      worldState->FuspvpIsClearNpc(*actor)) {
     return;
   }
   if (actor) {

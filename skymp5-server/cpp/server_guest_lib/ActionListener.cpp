@@ -37,21 +37,21 @@ uint32_t LongToNormal(uint64_t longFormId)
 }
 
 
-// FusRP: admin god mode, set by the gamemode with
-// mp.set(actorId, "private.fusrpGodMode", true): no damage at all.
-static bool FusrpIsGodMode(const MpObjectReference& target)
+// FusPvP: admin god mode, set by the gamemode with
+// mp.set(actorId, "private.fuspvpGodMode", true): no damage at all.
+static bool FuspvpIsGodMode(const MpObjectReference& target)
 {
-  return target.GetDynamicFields().GetValueDump("private.fusrpGodMode") ==
+  return target.GetDynamicFields().GetValueDump("private.fuspvpGodMode") ==
     "true";
 }
 
-// FusRP: protection after a load or a forced move (entering / leaving a
+// FusPvP: protection after a load or a forced move (entering / leaving a
 // cave, teleport, respawn), set by the gamemode with
-// mp.set(actorId, "private.fusrpProtected", true): the protected player
-// neither takes nor deals damage (see fusrp-gamemode core/protection.ts).
-static bool FusrpIsProtected(const MpObjectReference& actor)
+// mp.set(actorId, "private.fuspvpProtected", true): the protected player
+// neither takes nor deals damage (see fuspvp-gamemode core/protection.ts).
+static bool FuspvpIsProtected(const MpObjectReference& actor)
 {
-  return actor.GetDynamicFields().GetValueDump("private.fusrpProtected") ==
+  return actor.GetDynamicFields().GetValueDump("private.fuspvpProtected") ==
     "true";
 }
 
@@ -256,7 +256,7 @@ void ActionListener::OnUpdateEquipment(const RawMessageData& rawMsgData,
 
   bool isAllowed = true;
   const auto actorFormId = actor->GetFormId();
-  // FusRP: items the actor doesn't own are dropped from the update instead of
+  // FusPvP: items the actor doesn't own are dropped from the update instead of
   // rejecting it entirely. A client reporting one stray item (e.g. an iron
   // war axe at connection) used to leave the server with stale equipment: no
   // weapon (hits counted as fists) and no armor rating.
@@ -716,7 +716,7 @@ void ActionListener::OnHostAttempt(const RawMessageData& rawMsgData,
     remote.UpdateHoster(hoster);
 
     // Prevents too fast host switch
-    // FusRP: a form that never moved (e.g. a clear NPC just created by
+    // FusPvP: a form that never moved (e.g. a clear NPC just created by
     // mp.place) has an idx past the end of the vector: writing there crashed
     // the server (access violation). Grow it like OnUpdateMovement does.
     if (partOne.worldState.lastMovUpdateByIdx.size() <= remoteIdx) {
@@ -1109,10 +1109,10 @@ void ActionListener::OnHit(const RawMessageData& rawMsgData,
     }
   }
 
-  // FusRP: a dead clear-zone NPC stays dead until the gamemode respawns it.
+  // FusPvP: a dead clear-zone NPC stays dead until the gamemode respawns it.
   if (aggressor->IsDead() &&
-      partOne.worldState.FusrpIsClearNpc(*aggressor)) {
-    aggressor->FusrpResendDeathState();
+      partOne.worldState.FuspvpIsClearNpc(*aggressor)) {
+    aggressor->FuspvpResendDeathState();
     return;
   }
 
@@ -1199,10 +1199,10 @@ void ActionListener::OnSpellCast(const RawMessageData& rawMsgData,
     spellCastData.target = myActor->GetFormId();
   }
 
-  // FusRP: a dead clear-zone NPC stays dead until the gamemode respawns it.
+  // FusPvP: a dead clear-zone NPC stays dead until the gamemode respawns it.
   if (caster->IsDead() &&
-      partOne.worldState.FusrpIsClearNpc(*caster)) {
-    caster->FusrpResendDeathState();
+      partOne.worldState.FuspvpIsClearNpc(*caster)) {
+    caster->FuspvpResendDeathState();
     return;
   }
 
@@ -1280,8 +1280,8 @@ void ActionListener::OnSpellHit(MpActor* aggressor,
   float damage =
     partOne.CalculateDamage(*aggressor, *targetActorPtr, spellCastData);
   damage = damage <= 0.f ? 0.f : damage;
-  if (FusrpIsGodMode(*targetActorPtr) || FusrpIsProtected(*targetActorPtr) ||
-      FusrpIsProtected(*aggressor)) {
+  if (FuspvpIsGodMode(*targetActorPtr) || FuspvpIsProtected(*targetActorPtr) ||
+      FuspvpIsProtected(*aggressor)) {
     damage = 0.f;
   }
 
@@ -1390,7 +1390,7 @@ void ActionListener::OnWeaponHit(MpActor* aggressor,
 
   float healthPercentage = currentActorValues.healthPercentage;
 
-  // FusRP: an arrow (bow / crossbow) blocked with a shield deals no damage.
+  // FusPvP: an arrow (bow / crossbow) blocked with a shield deals no damage.
   bool isArrowBlockedByShield = false;
 
   if (targetActor.IsBlockActive()) {
@@ -1443,8 +1443,8 @@ void ActionListener::OnWeaponHit(MpActor* aggressor,
 
   float damage = partOne.CalculateDamage(*aggressor, targetActor, hitData);
   damage = damage < 0.f ? 0.f : damage;
-  if (isArrowBlockedByShield || FusrpIsGodMode(targetActor) ||
-      FusrpIsProtected(targetActor) || FusrpIsProtected(*aggressor)) {
+  if (isArrowBlockedByShield || FuspvpIsGodMode(targetActor) ||
+      FuspvpIsProtected(targetActor) || FuspvpIsProtected(*aggressor)) {
     damage = 0.f;
   }
   float outBaseHealth = 0.f;

@@ -134,7 +134,7 @@ export class AuthService extends ClientListener {
       logTrace(this, `Offline mode detected in settings, emitting auth event with authGameData.local`);
       this.controller.emitter.emit("authAttempt", { authGameData: { local: { profileId: settingsGameData.profileId } } });
     } else {
-      // FusRP: the launcher logs the player in with Discord outside of the game
+      // FusPvP: the launcher logs the player in with Discord outside of the game
       // and writes the play session to auth-data-no-load.js. Use it directly,
       // without the in-game login screen (which needs skymp5-front).
       const savedAuthData = this.readAuthDataFromDisk();
@@ -195,11 +195,11 @@ export class AuthService extends ClientListener {
     }
 
     switch (msgContent["customPacketType"]) {
-      case 'fusrpCharSelect':
-        // FusRP: login succeeded, the player now picks a character in the main
+      case 'fuspvpCharSelect':
+        // FusPvP: login succeeded, the player now picks a character in the main
         // menu (no time limit). Stop the login timeout, which would otherwise
         // disconnect after 15 s and erase the saved session.
-        logTrace(this, 'fusrpCharSelect received, stopping login timeout');
+        logTrace(this, 'fuspvpCharSelect received, stopping login timeout');
         this.loggingStartMoment = 0;
         this.authAttemptProgressIndicator = false;
         break;
@@ -689,7 +689,7 @@ export class AuthService extends ClientListener {
         browserState.loginFailedReason = strings.technicalIssues;
         this.sp.browser.executeJavaScript(new FunctionInfo(this.loginFailedWidgetSetter).getText({ events, browserState, authData: authData, strings }));
 
-        // FusRP: keep the launcher's session on disk (a server that is down or
+        // FusPvP: keep the launcher's session on disk (a server that is down or
         // slow must not force a new Discord login); the master rejects it if invalid.
         authData = null;
       }

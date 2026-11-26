@@ -4,7 +4,7 @@
 #include <future>
 #include <memory>
 
-// FusRP: the BS::thread_pool type is hidden behind a pimpl on purpose.
+// FusPvP: the BS::thread_pool type is hidden behind a pimpl on purpose.
 // BS_thread_pool.hpp changes the layout of its task type depending on
 // whether std::move_only_function is available (C++23). platform_lib is
 // built as C++20 while skyrim_platform is built as C++latest, so including

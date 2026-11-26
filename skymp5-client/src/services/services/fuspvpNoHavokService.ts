@@ -1,7 +1,7 @@
 import { FormType, MotionType, ObjectReference } from "skyrimPlatform";
 import { ClientListener, CombinedController, Sp } from "./clientListener";
 
-// FusRP: no Havok physics at all. Loose objects (skulls, plates, weapons on
+// FusPvP: no Havok physics at all. Loose objects (skulls, plates, weapons on
 // the ground, moveable statics...) can roll, fly away with a shout or be
 // pushed differently on each client, and a skull rolling under Havok was
 // followed by a server crash. Every non-actor reference in the loaded cells
@@ -18,7 +18,7 @@ const PHYSICS_TYPES = new Set<number>([
 /** The player's cell is swept again this often (dropped items, new 3D). */
 const SWEEP_MS = 1500;
 
-export class FusrpNoHavokService extends ClientListener {
+export class FuspvpNoHavokService extends ClientListener {
   constructor(private sp: Sp, private controller: CombinedController) {
     super();
     const c = this.controller as any;

@@ -1,7 +1,7 @@
 import { FormView } from "../../view/formView";
 import { ClientListener, CombinedController, Sp } from "./clientListener";
 
-// FusRP: nicknames above players are drawn by the FusRP HUD page
+// FusPvP: nicknames above players are drawn by the FusPvP HUD page
 // (data/ui/hud.html, Montserrat like the rest of the UI) instead of
 // SkyrimPlatform texts, with a coloured dot while the player talks (voice
 // chat). FormView decides which nicknames are visible and where; this
@@ -10,15 +10,15 @@ import { ClientListener, CombinedController, Sp } from "./clientListener";
 /** An entry not refreshed by FormView for this long is gone (actor despawned). */
 const STALE_MS = 500;
 
-export class FusrpNameplateService extends ClientListener {
+export class FuspvpNameplateService extends ClientListener {
   constructor(private sp: Sp, private controller: CombinedController) {
     super();
     this.controller.on("update", () => this.onUpdate());
   }
 
   private onUpdate(): void {
-    // The page announces itself with "fusrp-ready" (see the gamemode UI bridge).
-    if (!(globalThis as any).fusrpPageReady) {
+    // The page announces itself with "fuspvp-ready" (see the gamemode UI bridge).
+    if (!(globalThis as any).fuspvpPageReady) {
       this.lastSent = "";
       return;
     }
@@ -34,7 +34,7 @@ export class FusrpNameplateService extends ClientListener {
     const json = JSON.stringify(list);
     if (json === this.lastSent) return;
     this.lastSent = json;
-    this.sp.browser.executeJavaScript(`window.fusrpNameplates && window.fusrpNameplates(${json})`);
+    this.sp.browser.executeJavaScript(`window.fuspvpNameplates && window.fuspvpNameplates(${json})`);
   }
 
   private lastSent = "";

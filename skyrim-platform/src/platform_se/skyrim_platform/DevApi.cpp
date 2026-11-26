@@ -239,16 +239,16 @@ void DevApi::DisableCtrlPrtScnHotkey()
 }
 
 // -----------------------------------------------------------------------------
-// FusRP: favorites and hotkeys (1-8) of the player's items. SkyMP rebuilds the
+// FusPvP: favorites and hotkeys (1-8) of the player's items. SkyMP rebuilds the
 // player's inventory from the server (connection, equipment refill...) and
-// that drops this local data: the gamemode saves it with FusrpGetFavorites and
-// puts it back with FusrpApplyFavorites. Hotkey -1 = favorite without a key.
+// that drops this local data: the gamemode saves it with FuspvpGetFavorites and
+// puts it back with FuspvpApplyFavorites. Hotkey -1 = favorite without a key.
 // -----------------------------------------------------------------------------
 namespace {
 // An item's favorite / hotkey is an ExtraHotkey in one of its extra lists.
 // Equipping / unequipping splits and merges these lists: an item could end up
 // with several ExtraHotkey (one stale), and the game then refused to bind it.
-std::vector<std::pair<RE::ExtraDataList*, RE::ExtraHotkey*>> FusrpHotkeysOf(
+std::vector<std::pair<RE::ExtraDataList*, RE::ExtraHotkey*>> FuspvpHotkeysOf(
   RE::InventoryEntryData* entry)
 {
   std::vector<std::pair<RE::ExtraDataList*, RE::ExtraHotkey*>> out;
@@ -263,25 +263,25 @@ std::vector<std::pair<RE::ExtraDataList*, RE::ExtraHotkey*>> FusrpHotkeysOf(
   return out;
 }
 
-int8_t FusrpKeyOf(RE::ExtraHotkey* x)
+int8_t FuspvpKeyOf(RE::ExtraHotkey* x)
 {
   return static_cast<int8_t>(x->hotkey.underlying());
 }
 
 /** Bound key if any list has one, else -1 (favorite without key). */
-int8_t FusrpEntryKey(RE::InventoryEntryData* entry)
+int8_t FuspvpEntryKey(RE::InventoryEntryData* entry)
 {
   int8_t key = -1;
-  for (auto& [xList, x] : FusrpHotkeysOf(entry)) {
-    if (FusrpKeyOf(x) >= 0) {
-      key = FusrpKeyOf(x);
+  for (auto& [xList, x] : FuspvpHotkeysOf(entry)) {
+    if (FuspvpKeyOf(x) >= 0) {
+      key = FuspvpKeyOf(x);
     }
   }
   return key;
 }
 }
 
-Napi::Value DevApi::FusrpGetFavorites(const Napi::CallbackInfo& info)
+Napi::Value DevApi::FuspvpGetFavorites(const Napi::CallbackInfo& info)
 {
   auto result = Napi::Array::New(info.Env());
   auto* player = RE::PlayerCharacter::GetSingleton();
@@ -291,18 +291,18 @@ Napi::Value DevApi::FusrpGetFavorites(const Napi::CallbackInfo& info)
   }
   uint32_t i = 0;
   for (auto* entry : *changes->entryList) {
-    if (!entry || !entry->GetObject() || FusrpHotkeysOf(entry).empty()) {
+    if (!entry || !entry->GetObject() || FuspvpHotkeysOf(entry).empty()) {
       continue;
     }
     auto item = Napi::Array::New(info.Env(), 2);
     item.Set(0u, Napi::Number::New(info.Env(), entry->GetObject()->GetFormID()));
-    item.Set(1u, Napi::Number::New(info.Env(), FusrpEntryKey(entry)));
+    item.Set(1u, Napi::Number::New(info.Env(), FuspvpEntryKey(entry)));
     result.Set(i++, item);
   }
   return result;
 }
 
-Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
+Napi::Value DevApi::FuspvpApplyFavorites(const Napi::CallbackInfo& info)
 {
   int applied = 0;
   auto* player = RE::PlayerCharacter::GetSingleton();
@@ -332,14 +332,14 @@ Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
         if (entry == target) {
           continue;
         }
-        for (auto& [xList, x] : FusrpHotkeysOf(entry)) {
-          if (FusrpKeyOf(x) == key) {
+        for (auto& [xList, x] : FuspvpHotkeysOf(entry)) {
+          if (FuspvpKeyOf(x) == key) {
             x->hotkey = RE::ExtraHotkey::Hotkey::kUnbound;
           }
         }
       }
     }
-    auto hotkeys = FusrpHotkeysOf(target);
+    auto hotkeys = FuspvpHotkeysOf(target);
     if (hotkeys.empty()) {
       // The game's own "add to favorites": creates the extra data needed.
       RE::ExtraDataList* xList =
@@ -347,7 +347,7 @@ Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
         ? target->extraLists->front()
         : nullptr;
       changes->SetFavorite(target, xList);
-      hotkeys = FusrpHotkeysOf(target);
+      hotkeys = FuspvpHotkeysOf(target);
     }
     if (hotkeys.empty()) {
       continue;
@@ -357,7 +357,7 @@ Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
       hotkeys[k].first->RemoveByType(RE::ExtraDataType::kHotkey);
     }
     if (hotkeys.size() > 1) {
-      spdlog::info("FusRP: {} duplicate hotkey(s) removed on {:x}",
+      spdlog::info("FusPvP: {} duplicate hotkey(s) removed on {:x}",
                    hotkeys.size() - 1, formId);
     }
     hotkeys[0].second->hotkey = static_cast<RE::ExtraHotkey::Hotkey>(key);
@@ -367,14 +367,14 @@ Napi::Value DevApi::FusrpApplyFavorites(const Napi::CallbackInfo& info)
 }
 
 // -----------------------------------------------------------------------------
-// FusRP: the map only shows what is playable. The given map markers (points
+// FusPvP: the map only shows what is playable. The given map markers (points
 // of interest) are shown as discovered; every other marker (cities, forbidden
 // places...) is disabled, like Bethesda's markers hidden until a quest: not
 // shown, never discovered, even when the player goes there. Called again
 // regularly by the gamemode (a marker could be re-enabled).
 // Returns the number of markers hidden.
 // -----------------------------------------------------------------------------
-Napi::Value DevApi::FusrpApplyMapMarkers(const Napi::CallbackInfo& info)
+Napi::Value DevApi::FuspvpApplyMapMarkers(const Napi::CallbackInfo& info)
 {
   static std::vector<RE::FormID> markers; // all map markers, found once
   if (markers.empty()) {
@@ -386,7 +386,7 @@ Napi::Value DevApi::FusrpApplyMapMarkers(const Napi::CallbackInfo& info)
         markers.push_back(id);
       }
     }
-    spdlog::info("FusRP: {} map markers found", markers.size());
+    spdlog::info("FusPvP: {} map markers found", markers.size());
   }
   std::set<RE::FormID> shown;
   if (info[0].IsArray()) {

@@ -248,13 +248,13 @@ public:
   bool isPapyrusHotReloadEnabled = false;
 
   bool npcEnabled = false;
-  // FusRP: NPC references allowed to exist (empty = all, SkyMP default).
-  std::unordered_set<uint32_t> fusrpNpcRefs;
+  // FusPvP: NPC references allowed to exist (empty = all, SkyMP default).
+  std::unordered_set<uint32_t> fuspvpNpcRefs;
 
-  // FusRP: PvE clear-zone NPC (listed above, or created by the gamemode and
-  // marked with mp.set(id, "private.fusrpClearNpc", true)): no automatic
+  // FusPvP: PvE clear-zone NPC (listed above, or created by the gamemode and
+  // marked with mp.set(id, "private.fuspvpClearNpc", true)): no automatic
   // respawn, stays dead until the gamemode respawns its zone.
-  [[nodiscard]] bool FusrpIsClearNpc(const MpObjectReference& refr) const;
+  [[nodiscard]] bool FuspvpIsClearNpc(const MpObjectReference& refr) const;
   std::unordered_map<std::string, NpcSettingsEntry> npcSettings;
   NpcSettingsEntry defaultSetting;
   bool enableConsoleCommandsForAll = false;

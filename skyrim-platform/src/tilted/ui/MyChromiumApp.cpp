@@ -294,7 +294,7 @@ bool MyChromiumApp::LoadUrl(const char* url) noexcept
   return true;
 }
 
-// FusRP: after the character selection (browser focused in the main menu),
+// FusPvP: after the character selection (browser focused in the main menu),
 // the game came back from loading with a dead keyboard (the mouse kept
 // working) until its window was deactivated and reactivated (alt+tab). Do
 // the same automatically, several times while the game loads.
@@ -309,7 +309,7 @@ bool MyChromiumApp::LoadUrl(const char* url) noexcept
 // Exclusive fullscreen = "bFull Screen=1" in SkyrimPrefs.ini (bBorderless
 // only applies to windowed mode). Borderless "fullscreen" is a normal window:
 // the (de)activation cycle is safe there.
-static bool FusrpExclusiveFullscreen()
+static bool FuspvpExclusiveFullscreen()
 {
   wchar_t docs[MAX_PATH];
   if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs))) {
@@ -320,7 +320,7 @@ static bool FusrpExclusiveFullscreen()
   return GetPrivateProfileIntW(L"Display", L"bFull Screen", 1, prefs.c_str()) != 0;
 }
 
-void FusrpRefreshKeyboardFocus()
+void FuspvpRefreshKeyboardFocus()
 {
   std::thread([] {
     int elapsed = 0;
@@ -329,12 +329,12 @@ void FusrpRefreshKeyboardFocus()
       elapsed = delayMs;
       HWND game = FindWindowW(L"Skyrim Special Edition", nullptr);
       if (!game || GetForegroundWindow() != game) {
-        spdlog::info("FusRP: keyboard refresh skipped ({} ms, game window {} foreground {})",
+        spdlog::info("FusPvP: keyboard refresh skipped ({} ms, game window {} foreground {})",
                      delayMs, (void*)game, (void*)GetForegroundWindow());
         continue; // the player switched to another window: leave it alone
       }
-      if (FusrpExclusiveFullscreen()) {
-        spdlog::info("FusRP: keyboard refresh skipped ({} ms, exclusive fullscreen)", delayMs);
+      if (FuspvpExclusiveFullscreen()) {
+        spdlog::info("FusPvP: keyboard refresh skipped ({} ms, exclusive fullscreen)", delayMs);
         return; // never touch an exclusive fullscreen window (see above)
       }
       auto send = [game](UINT msg, WPARAM wp) {
@@ -344,7 +344,7 @@ void FusrpRefreshKeyboardFocus()
       bool ok = send(WM_ACTIVATEAPP, FALSE) && send(WM_ACTIVATE, WA_INACTIVE);
       std::this_thread::sleep_for(std::chrono::milliseconds(50));
       ok = send(WM_ACTIVATEAPP, TRUE) && send(WM_ACTIVATE, WA_ACTIVE) && ok;
-      spdlog::info("FusRP: keyboard focus refreshed ({} ms, windowed, {})", delayMs,
+      spdlog::info("FusPvP: keyboard focus refreshed ({} ms, windowed, {})", delayMs,
                    ok ? "ok" : "timeout");
     }
   }).detach();
@@ -359,8 +359,8 @@ void MyChromiumApp::RunTasks()
     if (isFocusedInt != m_wasFocused) {
       m_wasFocused = isFocusedInt;
       m_pGameClient->GetBrowser()->GetHost()->SetFocus(isBrowserFocused);
-      spdlog::info("FusRP: browser focus -> {}", isBrowserFocused);
-      // FusRP: the browser swallowed keyboard/mouse events while focused (e.g.
+      spdlog::info("FusPvP: browser focus -> {}", isBrowserFocused);
+      // FusPvP: the browser swallowed keyboard/mouse events while focused (e.g.
       // character selection, chat): the game could keep a stale input state
       // and ignore the player until alt+tab. Re-acquire the input devices when
       // the browser gives focus back, like alt+tab does.
@@ -375,10 +375,10 @@ void MyChromiumApp::RunTasks()
 void MyChromiumApp::OnBeforeCommandLineProcessing(
   const CefString& aProcessType, CefRefPtr<CefCommandLine> aCommandLine)
 {
-  // FusRP: in-game proximity voice chat runs in the browser.
+  // FusPvP: in-game proximity voice chat runs in the browser.
   //  - microphone access without a permission prompt (none can be shown);
   //  - audio playback without a prior user gesture;
-  //  - the FusRP UI page (http://<server-ip>:3000) treated as a secure
+  //  - the FusPvP UI page (http://<server-ip>:3000) treated as a secure
   //    context: getUserMedia, AudioWorklet and WebCodecs require one.
   aCommandLine->AppendSwitch("enable-media-stream");
   aCommandLine->AppendSwitchWithValue("autoplay-policy",
@@ -402,6 +402,6 @@ void MyChromiumApp::OnBeforeCommandLineProcessing(
   }
   aCommandLine->AppendSwitchWithValue(
     "unsafely-treat-insecure-origin-as-secure", origins);
-  spdlog::info("FusRP: CEF media enabled, secure origins {}", origins);
+  spdlog::info("FusPvP: CEF media enabled, secure origins {}", origins);
 }
 }

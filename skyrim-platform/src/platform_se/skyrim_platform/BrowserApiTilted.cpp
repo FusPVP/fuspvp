@@ -41,9 +41,9 @@ bool BrowserApiTilted::IsVisible()
   return CEFUtils::DX11RenderHandler::Visible();
 }
 
-// FusRP (tilted/ui/MyChromiumApp.cpp)
+// FusPvP (tilted/ui/MyChromiumApp.cpp)
 namespace CEFUtils {
-void FusrpRefreshKeyboardFocus();
+void FuspvpRefreshKeyboardFocus();
 }
 
 Napi::Value BrowserApiTilted::SetFocused(const Napi::CallbackInfo& info)
@@ -69,12 +69,12 @@ Napi::Value BrowserApiTilted::SetFocused(const Napi::CallbackInfo& info)
         g_cursorIsOpenByFocus = true;
       }
     } else {
-      // FusRP: give the keyboard back to the game (see MyChromiumApp.cpp).
+      // FusPvP: give the keyboard back to the game (see MyChromiumApp.cpp).
       // Only needed after the character selection, i.e. while the main menu
       // is open (start of the game, reconnection). Not for the chat or the
       // admin console: the refresh would blink the game in fullscreen.
       if (ui->IsMenuOpen(RE::MainMenu::MENU_NAME)) {
-        CEFUtils::FusrpRefreshKeyboardFocus();
+        CEFUtils::FuspvpRefreshKeyboardFocus();
       }
       if (g_cursorIsOpenByFocus) {
         msgQ->AddMessage(RE::CursorMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide,
