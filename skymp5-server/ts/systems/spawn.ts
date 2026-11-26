@@ -8,11 +8,11 @@ function randomInteger(min: number, max: number) {
   return Math.floor(rand);
 }
 
-// FusRP: optional character selection before spawning (server setting
-// "fusrpCharacterSelect": true). When the player already has a character,
+// FusPvP: optional character selection before spawning (server setting
+// "fuspvpCharacterSelect": true). When the player already has a character,
 // spawning is put on hold and the client (still in the Skyrim main menu)
-// receives a "fusrpCharSelect" custom packet. It answers with a
-// "fusrpCharChoice" custom packet: "play" spawns the existing character,
+// receives a "fuspvpCharSelect" custom packet. It answers with a
+// "fuspvpCharChoice" custom packet: "play" spawns the existing character,
 // "delete" destroys it and creates a new one (race menu).
 interface PendingSpawn {
   userProfileId: number;
@@ -29,7 +29,7 @@ export class Spawn implements System {
 
   async initAsync(ctx: SystemContext): Promise<void> {
     const settingsObject = await Settings.get();
-    const characterSelect = !!(settingsObject as any).allSettings?.fusrpCharacterSelect;
+    const characterSelect = !!(settingsObject as any).allSettings?.fuspvpCharacterSelect;
 
     const spawn = (userId: number, p: PendingSpawn, forceNew: boolean) => {
       const { userProfileId, discordRoleIds, discordId } = p;
@@ -49,12 +49,12 @@ export class Spawn implements System {
         // Let the gamemode adjust the character (position, inventory...) BEFORE
         // the client loads it: once the client is in the race menu it no
         // longer applies inventory updates.
-        const beforeLoad = (ctx.svr as any).onFusrpBeforeLoad;
+        const beforeLoad = (ctx.svr as any).onFuspvpBeforeLoad;
         if (typeof beforeLoad === "function") {
           try {
             beforeLoad(actorId);
           } catch (e) {
-            console.error("onFusrpBeforeLoad failed", e);
+            console.error("onFuspvpBeforeLoad failed", e);
           }
         }
         this.log("Loading character", actorId.toString(16));
@@ -94,11 +94,11 @@ export class Spawn implements System {
       const mp = ctx.svr as unknown as Mp;
       const appearance = existing ? mp.get(existing, "appearance") : undefined;
       if (characterSelect && existing && appearance) {
-        // FusRP: ask the player first (Skyrim main menu)
+        // FusPvP: ask the player first (Skyrim main menu)
         this.pending.set(userId, p);
         this.log("Character selection for user", userId, "actor", existing.toString(16));
         ctx.svr.sendCustomPacket(userId, JSON.stringify({
-          customPacketType: "fusrpCharSelect",
+          customPacketType: "fuspvpCharSelect",
           name: appearance.name || ctx.svr.getActorName(existing),
         }));
         return;
@@ -110,7 +110,7 @@ export class Spawn implements System {
   }
 
   customPacket(userId: number, type: string, content: Record<string, unknown>, ctx: SystemContext): void {
-    if (type !== "fusrpCharChoice") {
+    if (type !== "fuspvpCharChoice") {
       return;
     }
     const p = this.pending.get(userId);
