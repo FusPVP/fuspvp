@@ -67,6 +67,7 @@ struct Bot
   bool connected = false;
   bool loggedIn = false;
   bool hasActor = false;
+  bool retry = false; // connection refused: reconnect later
   uint32_t idx = 0;
   uint32_t worldOrCell = 0x3c;
   double pos[3] = { 0, 0, 0 };
@@ -100,7 +101,11 @@ void OnPacket(void* state, Networking::PacketType type,
   if (type == Networking::PacketType::ClientSideDisconnect ||
       type == Networking::PacketType::ClientSideConnectionFailed ||
       type == Networking::PacketType::ClientSideConnectionDenied) {
+    // All bots share one IP: the server rejects part of a burst of
+    // connections from a single address. Retry (real players have their own IP).
     b.connected = false;
+    b.hasActor = false;
+    b.retry = true;
     return;
   }
   if (type != Networking::PacketType::Message) {
@@ -247,6 +252,7 @@ int main(int argc, char** argv)
   using Clock = std::chrono::steady_clock;
   auto lastStat = Clock::now();
   auto lastMove = Clock::now();
+  auto lastRetry = Clock::now();
   Totals lastTotals;
 
   for (size_t p = 0; p < phases.size(); ++p) {
@@ -268,6 +274,17 @@ int main(int argc, char** argv)
         b->cl->Tick(OnPacket, b.get());
       }
       auto now = Clock::now();
+      // Reconnect refused bots, at most one every 200 ms (spread over time).
+      if (now - lastRetry >= std::chrono::milliseconds(200)) {
+        for (auto& b : bots) {
+          if (b->retry) {
+            b->retry = false;
+            b->cl = Networking::CreateClient(host, port, 10000, password.data());
+            lastRetry = now;
+            break;
+          }
+        }
+      }
       if (now - lastMove >= std::chrono::milliseconds(kMoveEveryMs)) {
         lastMove = now;
         for (auto& b : bots) {

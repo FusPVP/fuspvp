@@ -171,6 +171,41 @@ void FuspvpPatchFavoritesHotkeys()
     spdlog::warn("FusPvP: favorites hotkeys patch NOT applied (byte {:02x})", op);
   }
 }
+
+// FusPvP: local map without freeze. Opening the local map tab of the (unpaused)
+// map menu sets kFreezeFrameBackground (0x20) on the menu again: the world is
+// no longer rendered and the game waits for a pause that never comes, so it
+// hung (26/11/2026), like the Esc menu did. The two instructions that set the
+// flags in the local map updater (AE ID 53112) are replaced by NOPs, as Skyrim
+// Souls RE does. In 1.6.1170:
+//   +0x53  83 4e 1c 04  or  dword [rsi+1Ch], 4
+//   +0x8D  eax = menuFlags; eax = cond ? eax | 0x20 : eax & ~0x20
+//   +0x9D  89 46 1c     mov [rsi+1Ch], eax   (kFreezeFrameBackground)
+// Patched only if these exact bytes are found (other game version: untouched).
+void FuspvpPatchLocalMapFreezeFrame()
+{
+  REL::Relocation<std::uintptr_t> fn{ REL::ID(53112) };
+  auto* bytes = reinterpret_cast<const std::uint8_t*>(fn.address());
+  std::string dump;
+  for (int i = 0x50; i < 0xA4; ++i) {
+    dump += fmt::format("{:02x} ", bytes[i]);
+  }
+  spdlog::info("FusPvP: LocalMapUpdater bytes +0x50: {}", dump);
+  const bool first = bytes[0x53] == 0x83 && bytes[0x54] == 0x4e &&
+    bytes[0x55] == 0x1c && bytes[0x56] == 0x04;
+  const bool second =
+    bytes[0x9D] == 0x89 && bytes[0x9E] == 0x46 && bytes[0x9F] == 0x1c;
+  if (first && second) {
+    REL::safe_write(fn.address() + 0x53, std::uint32_t(0x90909090));
+    REL::safe_write(fn.address() + 0x9D, std::uint16_t(0x9090));
+    REL::safe_write(fn.address() + 0x9F, std::uint8_t(0x90));
+    spdlog::info("FusPvP: local map freeze-frame patch applied");
+  } else if (bytes[0x53] == 0x90 && bytes[0x9D] == 0x90) {
+    spdlog::info("FusPvP: local map freeze-frame patch already applied");
+  } else {
+    spdlog::warn("FusPvP: local map freeze-frame patch NOT applied (unexpected bytes)");
+  }
+}
 }
 
 void EventHandler::HandleSKSEMessage(SKSE::MessagingInterface::Message* msg)
@@ -182,6 +217,7 @@ void EventHandler::HandleSKSEMessage(SKSE::MessagingInterface::Message* msg)
         ui->AddEventSink<RE::MenuOpenCloseEvent>(FuspvpUnpausedMenus::GetSingleton());
       }
       FuspvpPatchFavoritesHotkeys();
+      FuspvpPatchLocalMapFreezeFrame();
       // FusPvP: no vanilla tutorials / help messages (in memory only: the
       // player's SkyrimPrefs.ini, shared with his normal Skyrim, is untouched).
       if (auto prefs = RE::INIPrefSettingCollection::GetSingleton()) {
