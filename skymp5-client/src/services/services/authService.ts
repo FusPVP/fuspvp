@@ -237,6 +237,17 @@ export class AuthService extends ClientListener {
         this.loggingStartMoment = 0;
         this.sp.browser.executeJavaScript(new FunctionInfo(this.loginFailedWidgetSetter).getText({ events, browserState, authData: authData, strings }));
         break;
+      case 'loginFailedDevMode':
+        // FusPvP: server in development mode (only Discord admins may join).
+        this.authAttemptProgressIndicator = false;
+        this.controller.lookupListener(NetworkingService).close();
+        logTrace(this, 'loginFailedDevMode received');
+        browserState.loginFailedReason = 'Le serveur est en mode développement : accès réservé aux admins pour le moment. Infos sur le Discord FusPvP.';
+        browserState.comment = '';
+        this.setListenBrowserMessage(true, 'loginFailedDevMode received');
+        this.loggingStartMoment = 0;
+        this.sp.browser.executeJavaScript(new FunctionInfo(this.loginFailedWidgetSetter).getText({ events, browserState, authData: authData, strings }));
+        break;
       case 'loginFailedIpMismatch':
         this.authAttemptProgressIndicator = false;
         this.controller.lookupListener(NetworkingService).close();

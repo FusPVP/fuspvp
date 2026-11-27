@@ -58,6 +58,7 @@ import { ServerJsVerificationService } from "./services/services/serverJsVerific
 import { FuspvpCharSelectService } from "./services/services/fuspvpCharSelectService";
 import { FuspvpNameplateService } from "./services/services/fuspvpNameplateService";
 import { FuspvpNoHavokService } from "./services/services/fuspvpNoHavokService";
+import { FuspvpConnectionWatchService } from "./services/services/fuspvpConnectionWatchService";
 import { FuspvpBlockedMenusService } from "./services/services/fuspvpBlockedMenusService";
 import { SweetTaffyEvalService } from "./services/services/sweetTaffyEvalService";
 
@@ -124,6 +125,7 @@ const main = () => {
       new FuspvpCharSelectService(sp, controller), // FusPvP: character selection in the main menu
       new FuspvpNameplateService(sp, controller), // FusPvP: nicknames drawn by the HUD page
       new FuspvpNoHavokService(sp, controller), // FusPvP: no Havok physics on world objects
+      new FuspvpConnectionWatchService(sp, controller), // FusPvP: "DÉCONNECTÉ" then close the game when the connection is lost
       new FuspvpBlockedMenusService(sp, controller), // FusPvP: explains blocked menus (skills)
     ];
     SpApiInteractor.setup(listeners);
