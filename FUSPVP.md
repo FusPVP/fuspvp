@@ -42,8 +42,9 @@ whose message starts with "FusPvP" or "FusRP"; the project was called FusRP unti
   markers, keyboard / browser focus fixes, microphone and secure origin for the FusPvP UI,
   VS 2026 build fix.
 - **Client** (`skymp5-client`): FusPvP services (blocked menus, no Havok physics on world
-  objects, character selection before spawning, nicknames with voice indicator), saved play
-  session login, NPC hosting fixes.
+  objects, character selection before spawning, nicknames with voice indicator, closing the
+  game after a lost connection), saved play session login, development-mode login refusal,
+  NPC hosting fixes.
 
 Changed files carry the date and nature of the change in the commit history, which is part
 of this repository.
